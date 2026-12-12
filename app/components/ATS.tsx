@@ -1,66 +1,18 @@
-import { cn } from "~/lib/utils";
-
-const ATS = ({
+export default function ATS({
   score,
   suggestions,
 }: {
   score: number;
-  suggestions: { type: "good" | "improve"; tip: string }[];
-}) => {
+  suggestions: FeedbackTip[];
+}) {
   return (
-    <div
-      className={cn(
-        "rounded-2xl shadow-md w-full bg-gradient-to-b to-light-white p-8 flex flex-col gap-4",
-        score > 69
-          ? "from-green-100"
-          : score > 49
-          ? "from-yellow-100"
-          : "from-red-100"
-      )}
-    >
-      <div className="flex flex-row gap-4 items-center">
-        <img
-          src={
-            score > 69
-              ? "/icons/ats-good.svg"
-              : score > 49
-              ? "/icons/ats-warning.svg"
-              : "/icons/ats-bad.svg"
-          }
-          alt="ATS"
-          className="w-10 h-10"
-        />
-        <p className="text-2xl font-semibold">ATS Score - {score}/100</p>
+    <section className="ats-card" aria-labelledby="ats-heading">
+      <div className="ats-heading"><div><p className="eyebrow">THE FIRST PASS</p><h2 id="ats-heading">Readable by the systems, clear to the people.</h2></div><div className="ats-score"><strong>{score}</strong><span>/100</span></div></div>
+      <p className="ats-description">Applicant tracking systems look for clear structure and relevant language. Here’s how yours reads at a glance.</p>
+      <div className="ats-tips">
+        {suggestions.map((suggestion, index) => <div className="ats-tip" key={`${suggestion.tip}-${index}`}><span className={`tip-symbol ${suggestion.type}`} aria-hidden="true">{suggestion.type === "good" ? "✓" : "↗"}</span><p>{suggestion.tip}</p></div>)}
       </div>
-      <div className="flex flex-col gap-2">
-        <p className="font-medium text-xl">
-          How well does your resume pass through Applicant Tracking Systems?
-        </p>
-        <p className="text-lg text-gray-500">
-          Your resume was scanned like an employer would. Here's how it
-          performed:
-        </p>
-        {suggestions.map((suggestion, index) => (
-          <div className="flex flex-row gap-2 items-center" key={index}>
-            <img
-              src={
-                suggestion.type === "good"
-                  ? "/icons/check.svg"
-                  : "/icons/warning.svg"
-              }
-              alt="ATS"
-              className="w-4 h-4"
-            />
-            <p className="text-lg text-gray-500">{suggestion.tip}</p>
-          </div>
-        ))}
-        <p className="text-lg text-gray-500">
-          Want a better score? Improve your resume by applying the suggestions
-          listed below.
-        </p>
-      </div>
-    </div>
+      <p className="ats-disclaimer">An ATS score is an estimate, not a guarantee of passing any employer’s screening system.</p>
+    </section>
   );
-};
-
-export default ATS;
+}

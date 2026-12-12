@@ -1,67 +1,70 @@
-import React,{useCallback , useState} from 'react'
-import { useDropzone } from 'react-dropzone'
-import { formatSize } from '~/lib/utils';
+import { useCallback, useId, useState } from "react";
+import { useDropzone } from "react-dropzone";
+import { formatSize } from "~/lib/utils";
 
-const maxFileSize = 20 * 1024 * 1024; // 10MB limit
+const MAX_FILE_SIZE = 10 * 1024 * 1024;
 
-interface FileUploaderProps {
-    onFileSelect?:(file:File | null)=>void;
+export default function FileUploader({
+  file,
+  onFileSelect,
+  disabled = false,
+}: {
+  file: File | null;
+  onFileSelect: (file: File | null) => void;
+  disabled?: boolean;
+}) {
+  const [error, setError] = useState("");
+  const inputId = useId();
+  const onDrop = useCallback((files: File[]) => {
+    setError("");
+    onFileSelect(files[0] ?? null);
+  }, [onFileSelect]);
+  const onDropRejected = useCallback(() => {
+    setError("Choose a PDF file smaller than 10 MB.");
+  }, []);
+  const { getRootProps, getInputProps, isDragActive, open } = useDropzone({
+    onDrop,
+    onDropRejected,
+    multiple: false,
+    noClick: true,
+    disabled,
+    accept: { "application/pdf": [".pdf"] },
+    maxSize: MAX_FILE_SIZE,
+  });
+
+  return (
+    <div className="w-full">
+      <div
+        {...getRootProps()}
+        className={`dropzone ${isDragActive ? "dropzone-active" : ""} ${disabled ? "dropzone-disabled" : ""}`}
+      >
+        <input {...getInputProps({ id: inputId })} aria-label="Choose resume PDF" />
+        {file ? (
+          <div className="file-selected">
+            <div className="file-icon" aria-hidden="true">PDF</div>
+            <div className="min-w-0 flex-1">
+              <p className="file-name">{file.name}</p>
+              <p className="file-meta">{formatSize(file.size)} · Ready to review</p>
+            </div>
+            <button
+              type="button"
+              className="text-button"
+              disabled={disabled}
+              onClick={() => { onFileSelect(null); setError(""); }}
+            >Remove</button>
+          </div>
+        ) : (
+          <div className="dropzone-content">
+            <div className="upload-mark" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 14.5v3A2.5 2.5 0 0 0 7.5 20h9a2.5 2.5 0 0 0 2.5-2.5v-3" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            </div>
+            <p className="dropzone-title">{isDragActive ? "Drop it here" : "Bring your resume into focus"}</p>
+            <p className="dropzone-note">PDF only · Up to 10 MB · Text is extracted in your browser</p>
+            <button type="button" className="button button-secondary choose-file" disabled={disabled} onClick={open}>Choose a PDF</button>
+          </div>
+        )}
+      </div>
+      <p className="field-error" aria-live="polite">{error}</p>
+    </div>
+  );
 }
-const FileUploader = ({onFileSelect}:FileUploaderProps) => {
-    const [file, setFile] = useState<File | null>(null)
-    
-    const onDrop = useCallback((acceptedFiles:File[]) => {
-        const selectedFile = acceptedFiles[0] || null
-        setFile(selectedFile)
-        onFileSelect?.(selectedFile)
-    }, [onFileSelect])
-    const {getRootProps, getInputProps, isDragActive, acceptedFiles} = useDropzone({onDrop,multiple:false,
-        accept:{'application/pdf':['.pdf']},
-        maxSize:maxFileSize ,
-    })
-    return (
-        <div className='min-w-full gradient-border'>
-          <div {...getRootProps()}>
-          <input {...getInputProps()} />
-                <div className="space-y-4 cursor-pointer w-full">
-                    <div className='mx-auto w-16 h-16 flex items-center justify-center'>
-                        <img src="/icons/info.svg" className='size-20' alt="" />
-                    </div>
-                    {acceptedFiles[0] ? (
-                        <div className="uploader-selected-file"  onClick={(e)=>e.stopPropagation()} >
-                            <img src="/images/pdf.png" alt="" className='size-10' />
-                            <div className='flex items-center space-x-3'>
-                                <div>
-                                <p className='text-sm text-gray-700 font-medium truncate max-w-xs'>
-                                    {acceptedFiles[0].name}
-                                </p>
-                                <p className="text-sm text-gray-500">
-                                    {formatSize(acceptedFiles[0].size)}
-                                </p>
-
-                                </div>
-                            </div>
-                            <button className='cursor-pointer p-2' onClick={(e)=>{
-                                onFileSelect?.(null)
-                            }}>
-
-                                <img src="/icons/cross.svg" className='w-4 h-4' alt="" />
-                            </button>
-                        </div> 
-                    ):(
-                        <div>
-                            <p className='text-lg text-gray-500 '>
-                                <span className="font-semibold">
-                                    Click To upload
-                                </span> or Drag and drop
-                            </p>
-                            <p className='text-lg text-gray-500'>PDF (max {formatSize(maxFileSize)})</p> 
-                        </div>
-                    )}
-                </div>
-        </div>
-        </div>
-      )
-    }
-    
-    export default FileUploader

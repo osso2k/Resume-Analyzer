@@ -1,42 +1,20 @@
-import React from 'react'
-import ScoreGauge from './ScoreGauge'
-import ScoreBadge from './ScoreBadge'
+const categories = [
+  { key: "toneAndStyle", label: "Tone & voice" },
+  { key: "content", label: "Evidence & impact" },
+  { key: "structure", label: "Structure" },
+  { key: "skills", label: "Role alignment" },
+] as const;
 
-const Category = ({title,score} : {title:string , score:number}) =>{
-
-    const textColor = score > 70? 'text-green-600' :  score >49 ? 'text-yellow-600' : 'text-red-600'
-    return(
-        <div className="resume-summary">
-            <div className="category">
-                <div className='flex flex-row gap-2 items-center justify-ceenter'>
-                    <p className='text-2xl'>{title}</p>
-                    <ScoreBadge score={score}/>
-                </div>
-                <p className="text-2xl">
-                    <span className={textColor}>{score}</span>
-                </p>
-            </div>
-        </div>
-    )
-}
-
-const Summary = ({feedback }:{feedback:Feedback}) => {
+export default function Summary({ feedback }: { feedback: Feedback }) {
   return (
-    <div className='bg-white rounded-2xl shadow-md w-full'>
-        <div className="flex flex-row items-center p-4 gap-8 ">
-            <ScoreGauge score ={feedback.overallScore}  />
-            <div className="flex flex-col gap-2 ">
-                <h2 className='text-2xl font-bold'>Your Score</h2>
-                <p className="text-sm text-gray-500">This Score is Determined by the criterias below</p>
-            </div>
-        </div>
-        <Category title='Tone & Style' score = {feedback.toneAndStyle.score} />
-        <Category title='Content' score = {feedback.content.score} />
-        <Category title='Structure' score = {feedback.structure.score} />
-        <Category title='Skills' score = {feedback.skills.score} />
-      
-    </div>
-  )
+    <section className="summary-card" aria-labelledby="summary-heading">
+      <div className="summary-top"><div><p className="eyebrow">THE QUICK READ</p><h2 id="summary-heading">A strong starting point.</h2></div><span className="summary-mark" aria-hidden="true">✳</span></div>
+      <div className="summary-categories">
+        {categories.map(({ key, label }) => {
+          const score = feedback[key].score;
+          return <div className="summary-category" key={key}><div className="summary-category-title"><span>{label}</span><strong>{score}</strong></div><div className="score-track"><span style={{ width: `${score}%` }} /></div></div>;
+        })}
+      </div>
+    </section>
+  );
 }
-
-export default Summary

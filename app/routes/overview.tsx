@@ -1,91 +1,53 @@
-import React, { useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
-import ATS from '~/components/ATS'
-import Details from '~/components/Details'
-import Summary from '~/components/Summary'
-import { usePuterStore } from '~/lib/puter'
+import { useEffect, useState } from "react";
+import { Link, useParams } from "react-router";
+import ATS from "~/components/ATS";
+import Details from "~/components/Details";
+import Summary from "~/components/Summary";
 
+export const meta = () => [
+  { title: "Resume notes · Resume Atelier" },
+  { name: "description", content: "Your resume review and next steps." },
+];
 
-export const meta = ()=>{[
-    {title:"ResumeAI | Review"},
-    {name:'description',content:'FeedBack Time'}
-]}
-const overview = () => {
-  const [imageUrl,setImageUrl] = useState("")
-  const [resumeUrl,setResumeUrl] = useState('')
-  const [feedback,setFeedback] = useState<Feedback | null>(null);
-  const navigate = useNavigate()
+export default function Overview() {
+  const { id } = useParams();
+  const [report, setReport] = useState<ResumeReport | null>(null);
+  const [loading, setLoading] = useState(true);
 
-  const {id} = useParams()
-  const {auth, isLoading, fs, kv} =usePuterStore()
-
-  useEffect(()=>{
-          if(!isLoading && !auth.isAuthenticated){
-              navigate(`/auth?next=/resume/${id}`)
-          }
-      },[isLoading])
-
-  useEffect(()=>{
-    const loadResume = async ()=>{
-      const resume = await kv.get(`resume:${id}`)
-
-      if(!resume) return
-
-      const data = JSON.parse(resume)
-      const resumeBlob =await fs.read(data.resumePath)
-
-      if(!resumeBlob) return
-
-      const pdfBlob = new Blob([resumeBlob], {type: 'application/pdf'})
-      const resumeUrl = URL.createObjectURL(pdfBlob)
-      setResumeUrl(resumeUrl)
-
-      const imageBlob =  await fs.read(data.imagePath)
-      if(!imageBlob) return 
-      const imageUrl = URL.createObjectURL(imageBlob)
-      setImageUrl(imageUrl)
-
-      setFeedback(data.feedback)
-
-      console.log({resumeUrl , imageUrl, feedback:data.feedback})
+  useEffect(() => {
+    if (!id) return;
+    try {
+      const saved = sessionStorage.getItem(`resume-report:${id}`);
+      if (saved) setReport(JSON.parse(saved) as ResumeReport);
+    } catch {
+      setReport(null);
+    } finally {
+      setLoading(false);
     }
-    loadResume()
-  },[id])
-  
+  }, [id]);
+
+  if (loading) return <main className="site-shell report-loading"><span className="spinner spinner-dark" /><p>Gathering your notes…</p></main>;
+  if (!report) {
+    return <main className="site-shell"><div className="missing-report"><span className="eyebrow">REVIEW NOT FOUND</span><h1>Let’s start<br /><em>fresh.</em></h1><p>This review is no longer in this browser session.</p><Link to="/#review" className="button button-primary">Start review <span aria-hidden="true">↗</span></Link></div></main>;
+  }
+
+  const date = new Intl.DateTimeFormat(undefined, { dateStyle: "long" }).format(new Date(report.createdAt));
   return (
-    <main className="!pt-0">
-      <nav className='resume-nav'>
-        <Link to='/' className='back-button' >
-          <img src="/icons/back.svg" alt="" className='w-2.5 h-2.5'/>
-          <span className='text-gray-800 text-sm font-semibold'>Back to Home page</span>
-          </Link>
-
-      </nav>
-      <div className="flex flex-row w-full max-lg:flex-col-reverse">
-        <section className="feedback-section bg-[url('/images/bg-small.svg')] bg-cover h-[100vh] sticky top-0 flex items-center justify-center">
-          {imageUrl && resumeUrl &&(
-            <div className="animate-in fade-in duration-1000 gradient-border max-sm:m-0 h-[90%] max-2xl:h-fit w-fit">
-              <a href={resumeUrl} target='_blank' rel='noopener noreferrer'>
-                <img src={imageUrl} className='h-full w-full rounded-2xl object-contain cursor-alias' title='resume' alt="y" />
-              </a>
-            </div>
-          )}
-        </section>
-        <section className="feedback-section">
-          <h2 className='text-4xl !text-black font-bold'>Resume Review</h2>
-          {feedback ? (
-            <div className='flex flex-col gap-8 animate-in fade-in duration-1000'>
-              <Summary feedback = {feedback} />
-              <ATS score={feedback.ATS.score || 0 } suggestions={feedback.ATS.tips || []} />
-              <Details feedback ={feedback} />
-            </div>
-          ):(
-            <img src="/images/resume-scan-2.gif" className='w-full' alt="" />
-          )}
-        </section>
-      </div>
+    <main className="site-shell report-page">
+      <header className="report-nav page-wrap"><Link to="/" className="brand"><span className="brand-mark">r.</span><span>resume<span className="brand-light">atelier</span></span></Link><Link to="/#review" className="button button-secondary">New review <span aria-hidden="true">＋</span></Link></header>
+      <section className="report-hero page-wrap">
+        <div className="report-breadcrumb"><Link to="/">Home</Link><span>/</span><span>Your review</span></div>
+        <div className="report-heading"><div><p className="eyebrow">REVIEW · {date.toUpperCase()}</p><h1>Your story,<br /><em>sharper.</em></h1><p className="report-subtitle"><strong>{report.fileName}</strong> · {report.jobTitle}{report.companyName ? <> at {report.companyName}</> : ""}</p></div><div className="report-score-wrap"><div className="report-score"><strong>{report.feedback.overallScore}</strong><span>/ 100</span></div><p>Resume readiness</p><small>Guidance, not a hiring prediction</small></div></div>
+      </section>
+      <section className="report-content page-wrap">
+        <div className="report-main-column">
+          <Summary feedback={report.feedback} />
+          <ATS score={report.feedback.ATS.score} suggestions={report.feedback.ATS.tips} />
+          <Details feedback={report.feedback} />
+        </div>
+        <aside className="report-aside"><div className="aside-card"><span className="aside-index">A NOTE ON SCORES</span><p>Use these scores as a starting point. Your experience is more than a number.</p><div className="aside-line" /><span className="aside-index">KEEP YOUR VOICE</span><p>Use what feels true to your work.</p></div><Link to="/#review" className="aside-link">Another role <span aria-hidden="true">↗</span></Link></aside>
+      </section>
+      <footer className="site-footer page-wrap"><Link to="/" className="brand"><span className="brand-mark">r.</span><span>resume<span className="brand-light">atelier</span></span></Link><span>Thoughtful tools for the next chapter.</span><span>© {new Date().getFullYear()} Resume Atelier</span></footer>
     </main>
-  )
+  );
 }
-
-export default overview

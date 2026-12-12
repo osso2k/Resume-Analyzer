@@ -1,17 +1,16 @@
-import React from 'react'
-import { Link } from 'react-router'
+import { Link } from "react-router";
 
-const Navbar = () => {
+export default function Navbar() {
   return (
-    <nav className='navbar'>
-       <Link to='/'>
-        <p className="text-2xl font-bold text-gradient"> Resume Review with AI</p>
-       </Link>
-       <Link to='/upload' className='primary-button w-fit'>
-        Upload Resume
-       </Link>
-    </nav>
-  )
+    <header className="topbar page-wrap">
+      <Link to="/" className="brand" aria-label="Resume Atelier home">
+        <span className="brand-mark" aria-hidden="true">r.</span>
+        <span>resume<span className="brand-light">atelier</span></span>
+      </Link>
+      <nav className="topnav" aria-label="Main navigation">
+        <a href="/#approach">How it works</a>
+      </nav>
+      <Link to="/#review" className="button button-dark topbar-cta">Start review <span aria-hidden="true">↗</span></Link>
+    </header>
+  );
 }
-
-export default Navbar
