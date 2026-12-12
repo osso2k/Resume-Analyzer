@@ -522,3 +522,41 @@ body { background: #fbfcfa; }
   .summary-card, .ats-card { padding: 18px 15px; border-radius: 15px; }
   .aside-card { border-radius: 14px; }
 }
+
+/* Readability pass: raise supporting copy and control sizes consistently. */
+.topnav-link, .button, .topnav { font-size: 13px; }
+.eyebrow, .form-head .eyebrow, .step-number { font-size: 10px; }
+.hero-caption, .hero-footnote, .privacy-copy, .fine-print, .approach-strip { font-size: 11px; }
+.field > span { font-size: 12px; }
+.field small { font-size: 10px; }
+.field input, .field textarea { font-size: 14px; }
+.dropzone-title { font-size: 19px; }
+.dropzone-note, .file-meta { font-size: 11px; }
+.file-name { font-size: 14px; }
+.choose-file, .text-button, .analyze-button { font-size: 12px; }
+.report-subtitle, .report-score-wrap > p, .ats-description, .ats-tip p,
+.detail-tip h3, .detail-tip p, .aside-link, .missing-report p { font-size: 14px; }
+.summary-category-title, .detail-label small, .details-heading > p:last-child { font-size: 12px; }
+.detail-label strong { font-size: 19px; }
+.aside-index { font-size: 10px; }
+.report-score-wrap > small, .detail-score small { font-size: 10px; }
+.report-breadcrumb { font-size: 12px; }
+.site-footer { font-size: 11px; }
+
+@media (max-width: 680px) {
+  .topbar-cta { font-size: 11px; }
+  .eyebrow { font-size: 10px; }
+  .hero-compact-description { font-size: 14px; }
+  .hero-caption { font-size: 11px; }
+  .field > span { font-size: 12px; }
+  .field small { font-size: 10px; }
+  .field input, .field textarea { font-size: 14px; }
+  .dropzone-note { font-size: 10px; }
+  .privacy-copy, .fine-print { font-size: 10px; }
+  .approach-strip { font-size: 10px; }
+  .report-subtitle { font-size: 13px; }
+  .summary-category-title { font-size: 11px; }
+  .ats-tip p, .detail-tip h3, .detail-tip p { font-size: 13px; }
+  .aside-index { font-size: 9px; }
+  .aside-card p { font-size: 13px; }
+}
