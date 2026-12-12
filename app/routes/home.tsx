@@ -1,33 +1,33 @@
 import { Link } from "react-router";
-import ReviewForm from "~/components/ReviewForm";
+import { useState } from "react";
 
 export function meta() {
   return [
-    { title: "Resume Atelier — Make your story easy to see" },
-    { name: "description", content: "A clear, role-specific resume review with practical next steps." },
+    { title: "Resume Reviewer — A clearer next move" },
+    { name: "description", content: "Thoughtful, role-specific resume feedback to help your experience come through." },
   ];
 }
 
 export default function Home() {
-  return (
-    <main className="site-shell landing-shell">
-      <header className="topbar page-wrap">
-        <Link to="/" className="brand" aria-label="Resume Atelier home"><span className="brand-mark">r.</span><span>resume<span className="brand-light">atelier</span></span></Link>
-        <a href="#approach" className="topnav-link">How it works</a>
-        <a href="#review" className="button button-dark topbar-cta">Start review <span aria-hidden="true">↗</span></a>
-      </header>
-      <section className="hero-compact page-wrap">
-        <div className="hero-compact-copy">
-          <p className="eyebrow"><span className="eyebrow-rule" /> YOUR NEXT MOVE, IN FOCUS</p>
-          <h1>Make your story<br />easy to <em>see.</em></h1>
-          <p className="hero-compact-description">Role-specific resume feedback.<br />Clear next steps.</p>
-          <div className="hero-orbit-art" aria-hidden="true"><span className="hero-orbit-ring ring-a" /><span className="hero-orbit-ring ring-b" /><span className="hero-orbit-core">✳</span><span className="orbit-label label-top">YOUR EXPERIENCE</span><span className="orbit-label label-bottom">THE RIGHT ROLE</span></div>
-          <p className="hero-caption"><span>01</span> Clear, practical feedback in about a minute.</p>
-        </div>
-        <ReviewForm />
-      </section>
-      <section className="approach-strip page-wrap" id="approach" aria-label="Review criteria"><span>One thoughtful read</span><i /><span>ATS clarity</span><b>✳</b><span>Stronger impact</span><b>✳</b><span>Role fit</span></section>
-      <footer className="site-footer page-wrap"><Link to="/" className="brand"><span className="brand-mark">r.</span><span>resume<span className="brand-light">atelier</span></span></Link><span>Keep your voice. Sharpen your story.</span><span>© {new Date().getFullYear()}</span></footer>
-    </main>
-  );
+  const [lens, setLens] = useState("Impact");
+  const previews: Record<string, { title: string; text: string; note: string }> = {
+    Impact: { title: "Give the result a number.", text: "Led a customer onboarding refresh that reduced setup time by 32% across 4,000 new accounts.", note: "A measurable outcome helps the reader understand your contribution." },
+    Voice: { title: "Keep the human detail.", text: "Built a calmer first week for new customers by turning a confusing setup into a guided welcome.", note: "Specific language makes your work feel memorable and true to you." },
+    "Role fit": { title: "Bring the right work forward.", text: "For a product design role, lead with the research and interaction decisions behind this launch.", note: "The same experience can tell a clearer story when it meets the role." },
+  };
+  const preview = previews[lens];
+  return <main className="site-shell welcome-page">
+    <header className="topbar page-wrap"><Link to="/" className="brand"><span className="brand-mark">r.</span><span>Resume Reviewer</span></Link><nav className="welcome-nav"><a href="#approach">Our approach</a><Link to="/review">How it works</Link><Link className="button button-dark" to="/review">Start your review <span>↗</span></Link></nav></header>
+    <section className="welcome-hero page-wrap">
+      <div className="welcome-copy"><p className="eyebrow"><span className="eyebrow-rule"/> A THOUGHTFUL READ OF YOUR NEXT CHAPTER</p><h1>Your experience deserves to <em>be seen.</em></h1><p className="welcome-lede">A calmer, clearer way to make your resume speak to the role you want.</p><div className="welcome-actions"><Link className="button button-dark" to="/review">Begin a review <span>↗</span></Link><a className="welcome-secondary" href="#approach">Explore our approach <span>↓</span></a></div><p className="welcome-note"><span>01</span> Practical feedback, made for your next move.</p></div>
+      <div className="welcome-art" aria-label="Illustrated resume case files"><div className="art-orbit art-orbit-a"/><div className="art-orbit art-orbit-b"/><article className="file-card file-card-back"><small>FILE 02 / ROLE FIT</small><div className="file-lines"><i/><i/><i/></div><b>Make impact visible</b><span className="sketch-star">✳</span></article><article className="file-card file-card-front"><small>CASE FILE / RESUME REVIEW</small><svg className="folio-cat" viewBox="0 0 130 92" role="img" aria-label="A little cat perched on a resume"><path d="M31 63c-8-9-10-24-5-37l18 10c13-8 31-8 43 0l18-11c5 14 3 29-5 38 4 7 4 15 0 22H37c-5-7-7-14-6-22Z"/><path d="M48 48h.5m32 0h.5M58 57q7 7 14 0m-34-2-15-3m15 9-14 2m70-8 15-3m-15 9 14 2M47 27 44 11l16 8m24 8 4-16-16 8"/><path d="M54 76c-5 9-2 13 5 13h29c10 0 13-10 7-16"/></svg><h2>Your story, in focus.</h2><p>Clarity · Evidence · Direction</p><div className="file-score"><span>ROLE ALIGNMENT</span><b>01</b></div></article><span className="art-coordinate">REVIEW / 01—26</span></div>
+    </section>
+    <div className="welcome-ticker" aria-label="Thoughtful feedback, clearer impact, role-specific guidance"><div className="welcome-ticker-track" aria-hidden="true">{Array.from({length:4},(_,i)=><span key={i}>THOUGHTFUL FEEDBACK <b>✳</b> CLEARER IMPACT <b>✳</b> ROLE-SPECIFIC GUIDANCE <b>✳</b> YOUR STORY, IN FOCUS <b>✳</b></span>)}</div></div>
+    <section className="welcome-approach page-wrap" id="approach"><p className="eyebrow">A MORE HUMAN KIND OF REVIEW</p><div><h2>Keep your voice.<br/><em>Sharpen your story.</em></h2><p>Thoughtful guidance on role fit, ATS clarity, and the evidence that makes your work memorable.</p></div><Link to="/review" className="button button-dark">See what stands out <span>↗</span></Link></section>
+    <section className="welcome-steps page-wrap"><div className="steps-heading"><p className="eyebrow">A SMALL, THOUGHTFUL PROCESS</p><h2>Three steps to a <em>clearer story.</em></h2></div><div className="steps-grid"><article><span>01 / SHARE</span><h3>Bring your resume</h3><p>Drop in a PDF and tell us the role you have in mind.</p></article><article><span>02 / REVIEW</span><h3>We read for context</h3><p>We look at your experience through the lens of that opportunity.</p></article><article><span>03 / REFINE</span><h3>Leave with direction</h3><p>Get practical notes on what is working and what to strengthen.</p></article></div><Link to="/review" className="button button-dark">Start with your next role <span>↗</span></Link></section>
+    <section className="review-notes page-wrap"><div className="notes-intro"><p className="eyebrow">WHAT WE LOOK FOR</p><h2>Little details.<br/><em>Big difference.</em></h2><p>Good feedback is specific, kind, and connected to the work you want to do next.</p></div><div className="notes-list"><article><span>01</span><div><h3>Evidence with weight</h3><p>Make your contribution and its impact easier to find.</p></div><b>↗</b></article><article><span>02</span><div><h3>A voice that sounds like you</h3><p>Keep the human details while making each line clearer.</p></div><b>↗</b></article><article><span>03</span><div><h3>Fit for the role</h3><p>Bring the most relevant experience closer to the surface.</p></div><b>↗</b></article></div></section>
+    <section className="preview-section page-wrap"><div className="preview-heading"><p className="eyebrow">A LITTLE PEEK AT THE NOTES</p><h2>Good feedback<br/><em>feels like this.</em></h2><p>Choose a lens to see how a small shift can make your experience clearer.</p></div><div className="preview-board"><div className="preview-tabs" role="tablist" aria-label="Feedback lens">{Object.keys(previews).map((item)=><button key={item} type="button" role="tab" aria-selected={lens===item} onClick={()=>setLens(item)}>{item}</button>)}</div><article className="preview-paper" key={lens}><small>REVIEW NOTE / {lens.toUpperCase()}</small><h3>{preview.title}</h3><blockquote>{preview.text}</blockquote><p>{preview.note}</p><span className="preview-stamp">A NOTE TO KEEP</span></article></div></section>
+    <section className="closing-note page-wrap"><span className="closing-doodle">✳</span><p className="eyebrow">YOUR NEXT CHAPTER STARTS HERE</p><h2>Let your experience<br/><em>speak clearly.</em></h2><Link to="/review" className="button button-dark">Make your resume count <span>↗</span></Link><small>PDF · private review · practical next steps</small></section>
+    <footer className="site-footer page-wrap"><span>Resume Reviewer</span><span>Keep your voice. Sharpen your story.</span><span>© {new Date().getFullYear()}</span></footer>
+  </main>;
 }

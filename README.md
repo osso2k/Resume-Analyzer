@@ -1,6 +1,6 @@
-# Resume Atelier
+# Resume Reviewer
 
-Resume Atelier gives job seekers a focused, role-specific read on their resume. It extracts PDF text in the browser, sends that text to a server-side analysis route, and presents structured feedback on ATS readability, voice, evidence, structure, and role alignment.
+Resume Reviewer gives job seekers a focused, role-specific read on their resume. It extracts PDF text in the browser, sends that text to a server-side analysis route, and presents structured feedback on ATS readability, voice, evidence, structure, and role alignment.
 
 ## Run locally
 

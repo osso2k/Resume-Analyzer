@@ -92,7 +92,7 @@ export async function action({ request }: ActionFunctionArgs) {
         Authorization: `Bearer ${apiKey}`,
         "Content-Type": "application/json",
         "HTTP-Referer": process.env.APP_URL ?? "http://localhost:5173",
-        "X-Title": "Resume Atelier",
+        "X-Title": "Resume Reviewer",
       },
       body: JSON.stringify({
         model,

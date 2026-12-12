@@ -5,6 +5,7 @@ import {
   Outlet,
   Scripts,
   ScrollRestoration,
+  Link,
 } from "react-router";
 
 import type { Route } from "./+types/root";
@@ -19,7 +20,7 @@ export const links: Route.LinksFunction = () => [
   },
   {
     rel: "stylesheet",
-    href: "https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Serif+Display&display=swap",
+    href: "https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Serif+Display&family=IBM+Plex+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap",
   },
 ];
 
@@ -62,14 +63,17 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   }
 
   return (
-    <main className="pt-16 p-4 container mx-auto">
-      <h1>{message}</h1>
-      <p>{details}</p>
-      {stack && (
-        <pre className="w-full p-4 overflow-x-auto">
-          <code>{stack}</code>
-        </pre>
-      )}
+    <main className="site-shell report-page error-page">
+      <header className="report-nav page-wrap">
+        <Link to="/" className="brand" aria-label="Resume Reviewer home"><span className="brand-mark">r.</span><span>Resume Reviewer</span></Link>
+      </header>
+      <section className="missing-report" aria-labelledby="app-error-heading">
+        <span className="eyebrow">{message === "404" ? "PAGE NOT FOUND" : "A SMALL DETOUR"}</span>
+        <h1 id="app-error-heading">{message === "404" ? <>We can’t find<br /><em>that page.</em></> : <>Something went<br /><em>off course.</em></>}</h1>
+        <p>{details}</p>
+        <div className="error-actions"><Link to="/" className="button button-secondary">Back to home</Link><Link to="/review" className="button button-primary">Start a review <span aria-hidden="true">↗</span></Link></div>
+        {stack && <details className="error-diagnostics"><summary>Technical details</summary><pre className="error-stack"><code>{stack}</code></pre></details>}
+      </section>
     </main>
   );
 }
