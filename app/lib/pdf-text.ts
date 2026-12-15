@@ -32,8 +32,8 @@ export async function extractResumeText(file: File): Promise<string> {
       const page = await pdf.getPage(pageNumber);
       const content = await page.getTextContent();
       const text = content.items
-        .map((item) => ("str" in item ? item.str : ""))
-        .join(" ");
+        .map((item) => ("str" in item ? item.str + (item.hasEOL ? "\n" : " ") : ""))
+        .join("");
       pages.push(text);
       page.cleanup();
     }
@@ -41,9 +41,12 @@ export async function extractResumeText(file: File): Promise<string> {
     await pdf.destroy();
   }
 
-  const resumeText = pages.join("\n\n").replace(/\s+/g, " ").trim();
+  const resumeText = pages.join("\n\n").replace(/[^\S\n]+/g, " ").replace(/ *\n */g, "\n").trim();
   if (resumeText.length < 80) {
     throw new Error("We couldn't find readable text in this PDF. Try an exported PDF instead of a scan.");
   }
-  return resumeText.slice(0, MAX_TEXT_LENGTH);
+  if (resumeText.length > MAX_TEXT_LENGTH) {
+    throw new Error("This PDF contains too much text. Please upload a shorter resume.");
+  }
+  return resumeText;
 }
