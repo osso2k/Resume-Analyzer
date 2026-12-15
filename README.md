@@ -2,7 +2,7 @@
 
 Resume Reviewer helps job seekers understand how clearly their résumé speaks to a specific opportunity. Upload a PDF, add the target role and (optionally) the company and job description, then receive grounded, practical feedback to help refine your story.
 
-The app extracts résumé text in the browser and sends that text with the role details to an AI model through OpenRouter. A second model request checks the draft feedback against the source. The review includes an overall readiness score and feedback on ATS compatibility, tone and style, content, structure, and skills. Each score uses a rubric with visible explanations. When a job description is provided, the report also compares selected requirements with evidence in the résumé. Scores are heuristic guidance, not a prediction of hiring outcomes. Review data is kept in the current browser session.
+The app extracts résumé text in the browser and sends that text with the role details to an AI model through OpenRouter. Standard review uses one model request and checks that quoted excerpts occur in the source. The review includes an overall readiness score and feedback on ATS compatibility, tone and style, content, structure, and skills. Each score uses a rubric with visible explanations. When a job description is provided, the report also compares selected requirements with evidence in the résumé. Scores are heuristic guidance, not a prediction of hiring outcomes. Review data is kept in the current browser session.
 
 ## Screenshots
 
@@ -59,6 +59,8 @@ See an overall readiness score and specific feedback grouped into review areas.
    OPENROUTER_MODEL=provider/model-name
    APP_URL=http://localhost:5173
    ```
+
+   The default `REVIEW_VERIFICATION_MODE=standard` uses one model request. Set it to `deep` to add a second model request that checks the meaning of the draft findings. Deep review can take longer and incur additional provider charges.
 
 5. Start the development server.
 

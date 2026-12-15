@@ -47,7 +47,7 @@ export default function Overview() {
           <ATS score={report.feedback.ATS.score} suggestions={report.feedback.ATS.tips} ratings={report.feedback.ATS.ratings} />
           <Details feedback={report.feedback} />
         </div>
-        <aside className="report-aside"><div className="aside-card"><span className="aside-index">A NOTE ON SCORES</span><p>Use these scores as a starting point. Your experience is more than a number.</p><div className="aside-line" /><span className="aside-index">KEEP YOUR VOICE</span><p>Use what feels true to your work.</p></div><Link to="/review" className="aside-link">Another role <span aria-hidden="true">↗</span></Link></aside>
+        <aside className="report-aside"><div className="aside-card"><span className="aside-index">A NOTE ON SCORES</span><p>Use these scores as a starting point. Your experience is more than a number.</p><div className="aside-line" /><span className="aside-index">KEEP YOUR VOICE</span><p>Use what feels true to your work.</p>{report.feedback.verification && <><div className="aside-line" /><span className="aside-index">REVIEW CHECK</span><p>{report.feedback.verification === "deep" ? "A second model checked the draft feedback." : "Supporting excerpts were checked against the extracted résumé text."}</p></>}</div><Link to="/review" className="aside-link">Another role <span aria-hidden="true">↗</span></Link></aside>
       </section>
       <footer className="site-footer page-wrap"><Link to="/" className="brand"><span className="brand-mark">r.</span><span>Resume Reviewer</span></Link><span>Thoughtful tools for the next chapter.</span><span>© {new Date().getFullYear()} Resume Reviewer</span></footer>
     </main>

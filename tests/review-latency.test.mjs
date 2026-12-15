@@ -1,0 +1,72 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { resolve } from "node:path";
+import { createServer } from "vite";
+
+test("default review completes with one provider request", async () => {
+  const server = await createServer({
+    configFile: false,
+    server: { middlewareMode: true, hmr: false, ws: false },
+    optimizeDeps: { noDiscovery: true, include: [] },
+    appType: "custom",
+    resolve: { alias: { "~": resolve("app") } },
+  });
+  const originalFetch = globalThis.fetch;
+  const originalEnv = { ...process.env };
+  try {
+    process.env.OPENROUTER_API_KEY = "mock";
+    process.env.OPENROUTER_MODEL = "mock";
+    delete process.env.REVIEW_VERIFICATION_MODE;
+    const { action } = await server.ssrLoadModule("/app/routes/api.analyze.ts");
+    const { scoreCategories, reviewRubric } = await server.ssrLoadModule("/app/lib/feedback-validation.ts");
+    const draft = Object.fromEntries(scoreCategories.map((key) => [key, {
+      ratings: Object.fromEntries(Object.keys(reviewRubric[key].criteria).map((id) => [id, { level: 3, reason: "Specific work is described." }])),
+      tips: [{ type: "good", tip: "Names the backend.", evidence: "Implemented a FastAPI backend", explanation: "The framework is explicit." }],
+    }]));
+    let calls = 0;
+    globalThis.fetch = async () => {
+      calls++;
+      return Response.json({ choices: [{ message: { content: JSON.stringify(draft) } }] });
+    };
+    const makeRequest = () => new Request("http://localhost/api/analyze", {
+      method: "POST",
+      body: JSON.stringify({ resumeText: "Implemented a FastAPI backend with a 10-player limit. Built live scoreboards for multiplayer rooms.", jobTitle: "Software Engineer" }),
+    });
+    const response = await action({ request: makeRequest() });
+    assert.equal(calls, 1);
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).feedback.verification, "source");
+    assert.match(response.headers.get("Server-Timing"), /analysis;dur=/);
+
+    process.env.REVIEW_VERIFICATION_MODE = "deep";
+    calls = 0;
+    globalThis.fetch = async (_url, options) => {
+      calls++;
+      const input = calls === 2 ? JSON.parse(JSON.parse(options.body).messages[1].content).draft : null;
+      const verdict = input && {
+        tips: Object.fromEntries(scoreCategories.map((key) => [key, input[key].tips.map(() => true)])),
+        ratings: Object.fromEntries(scoreCategories.map((key) => [key, Object.fromEntries(input[key].ratings.map((rating) => [rating.id, true]))])),
+      };
+      return Response.json({ choices: [{ message: { content: JSON.stringify(verdict || draft) } }] });
+    };
+    const deep = await action({ request: makeRequest() });
+    assert.equal(deep.status, 200);
+    assert.equal(calls, 2);
+    assert.equal((await deep.json()).feedback.verification, "deep");
+
+    delete process.env.REVIEW_VERIFICATION_MODE;
+    globalThis.fetch = async () => { throw new DOMException("Timed out", "TimeoutError"); };
+    const timeout = await action({ request: makeRequest() });
+    assert.equal(timeout.status, 504);
+    assert.match((await timeout.json()).error, /provider took too long/i);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalEnv.OPENROUTER_API_KEY === undefined) delete process.env.OPENROUTER_API_KEY;
+    else process.env.OPENROUTER_API_KEY = originalEnv.OPENROUTER_API_KEY;
+    if (originalEnv.OPENROUTER_MODEL === undefined) delete process.env.OPENROUTER_MODEL;
+    else process.env.OPENROUTER_MODEL = originalEnv.OPENROUTER_MODEL;
+    if (originalEnv.REVIEW_VERIFICATION_MODE === undefined) delete process.env.REVIEW_VERIFICATION_MODE;
+    else process.env.REVIEW_VERIFICATION_MODE = originalEnv.REVIEW_VERIFICATION_MODE;
+    await server.close();
+  }
+});

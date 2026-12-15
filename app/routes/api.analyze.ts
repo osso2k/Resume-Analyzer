@@ -65,6 +65,9 @@ export async function action({ request }: ActionFunctionArgs) {
   const now = new Date();
   const currentDate = now.toISOString().slice(0, 10);
   const dateFindings = findDateRanges(resumeText, now);
+  const started = performance.now();
+  let phase: "analysis" | "verification" = "analysis";
+  const deepVerification = process.env.REVIEW_VERIFICATION_MODE === "deep";
   try {
     const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
       method: "POST",
@@ -77,6 +80,7 @@ export async function action({ request }: ActionFunctionArgs) {
       body: JSON.stringify({
         model,
         temperature: 0.2,
+        max_tokens: 3200,
         messages: [
           {
             role: "system",
@@ -84,11 +88,11 @@ export async function action({ request }: ActionFunctionArgs) {
           },
           {
             role: "user",
-            content: `Review this resume for the target role.\nCurrent date (UTC): ${currentDate}\nPossible date findings: ${JSON.stringify(dateFindings)}\nRole: ${jobTitle}\nCompany: ${companyName || "Not specified"}\nJob description: ${jobDescription || "Not provided"}\nResume text:\n${resumeText}\n\nRubric criteria: ${JSON.stringify(reviewRubric)}\nRate each criterion from 0 to 4. 0 means no evidence, 1 limited, 2 developing, 3 strong, and 4 exceptional evidence. Explain each rating briefly using the resume. Use only the extracted text for ATS and structure judgments. When a job description is provided, compare up to 6 important explicit requirements against the resume. Copy each requirement verbatim from the description. Mark strong for direct evidence, partial for related or incomplete evidence, and missing when the resume does not demonstrate it. Quote the resume for strong and partial matches. Missing means missing evidence, not a missing ability. Omit evidence for missing matches. When only a role title is provided, assess general relevance and avoid inventing specific requirements. Return up to 3 distinct, concise tips per category. Each tip type must be good or improve. Each role assessment must be strong, partial, or missing. Use this JSON shape and replace the example values: ${schema}`,
+            content: `Review this resume for the target role.\nCurrent date (UTC): ${currentDate}\nPossible date findings: ${JSON.stringify(dateFindings)}\nRole: ${jobTitle}\nCompany: ${companyName || "Not specified"}\nJob description: ${jobDescription || "Not provided"}\nResume text:\n${resumeText}\n\nRubric criteria: ${JSON.stringify(reviewRubric)}\nRate each criterion from 0 to 4. 0 means no evidence, 1 limited, 2 developing, 3 strong, and 4 exceptional evidence. Explain each rating briefly using the resume. Use only the extracted text for ATS and structure judgments. When a job description is provided, compare up to 6 important explicit requirements against the resume. Copy each requirement verbatim from the description. Mark strong for direct evidence, partial for related or incomplete evidence, and missing when the resume does not demonstrate it. Quote the resume for strong and partial matches. Missing means missing evidence, not a missing ability. Omit evidence for missing matches. When only a role title is provided, assess general relevance and avoid inventing specific requirements. Return 1 or 2 distinct, concise tips per category. Keep rating reasons brief. Before returning, check that each claim follows from its exact excerpt and that dates and role matches are accurate. Each tip type must be good or improve. Each role assessment must be strong, partial, or missing. Use this JSON shape and replace the example values: ${schema}`,
           },
         ],
       }),
-      signal: AbortSignal.timeout(45_000),
+      signal: AbortSignal.any([request.signal, AbortSignal.timeout(50_000)]),
     });
     if (!response.ok) {
       const message = response.status === 429
@@ -104,6 +108,12 @@ export async function action({ request }: ActionFunctionArgs) {
     const raw = JSON.parse(content.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, ""));
     const feedback = parseFeedback(raw, resumeText, jobDescription);
     if (!feedback) return json({ error: "The model returned feedback without complete supporting evidence. Please try again." }, 502);
+    if (!deepVerification) {
+      return Response.json({ feedback: { ...feedback, verification: "source" } }, {
+        headers: { "Cache-Control": "no-store", "Server-Timing": `analysis;dur=${Math.round(performance.now() - started)}` },
+      });
+    }
+    phase = "verification";
     const verificationResponse = await fetch("https://openrouter.ai/api/v1/chat/completions", {
       method: "POST",
       headers: {
@@ -115,6 +125,7 @@ export async function action({ request }: ActionFunctionArgs) {
       body: JSON.stringify({
         model,
         temperature: 0,
+        max_tokens: 1600,
         messages: [
           {
             role: "system",
@@ -129,7 +140,7 @@ export async function action({ request }: ActionFunctionArgs) {
           },
         ],
       }),
-      signal: AbortSignal.timeout(45_000),
+      signal: AbortSignal.any([request.signal, AbortSignal.timeout(20_000)]),
     });
     if (!verificationResponse.ok) {
       return json({ error: "The review verification service is unavailable. Please try again shortly." }, verificationResponse.status === 429 ? 429 : 502);
@@ -140,10 +151,14 @@ export async function action({ request }: ActionFunctionArgs) {
     const verdict = JSON.parse(verdictText.replace(/^```json\s*/i, "").replace(/\s*```$/, ""));
     const verified = applyVerification(feedback, verdict);
     if (!verified) return json({ error: "The review could not be verified against your resume. Please try again." }, 502);
-    return json({ feedback: verified });
+    return Response.json({ feedback: { ...verified, verification: "deep" } }, {
+      headers: { "Cache-Control": "no-store", "Server-Timing": `review;dur=${Math.round(performance.now() - started)}` },
+    });
   } catch (error) {
     if (error instanceof Error && error.name === "TimeoutError") {
-      return json({ error: "The analysis took too long. Please try again." }, 504);
+      return json({ error: phase === "verification"
+        ? "The extra verification took too long. Try again or ask the administrator to use standard review mode."
+        : "The AI provider took too long to respond. Please try again shortly." }, 504);
     }
     return json({ error: "We couldn't complete the analysis. Please try again." }, 502);
   }

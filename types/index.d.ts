@@ -26,6 +26,7 @@ interface Feedback {
   structure: FeedbackCategory;
   skills: FeedbackCategory;
   roleAlignment?: RoleAlignment[];
+  verification?: "source" | "deep";
 }
 
 interface RoleAlignment {
