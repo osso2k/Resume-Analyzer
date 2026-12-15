@@ -1106,3 +1106,14 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
+
+.rubric-details {
+  margin-top: 18px;
+  color: #536274;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+.rubric-details summary { cursor: pointer; font-weight: 600; color: #2447b7; }
+.rubric-details ul { padding-left: 20px; }
+.rubric-details li { margin: 10px 0; }
+.rubric-details li span { display: block; }

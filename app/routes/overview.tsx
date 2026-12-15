@@ -42,7 +42,7 @@ export default function Overview() {
       <section className="report-content page-wrap">
         <div className="report-main-column">
           <Summary feedback={report.feedback} />
-          <ATS score={report.feedback.ATS.score} suggestions={report.feedback.ATS.tips} />
+          <ATS score={report.feedback.ATS.score} suggestions={report.feedback.ATS.tips} ratings={report.feedback.ATS.ratings} />
           <Details feedback={report.feedback} />
         </div>
         <aside className="report-aside"><div className="aside-card"><span className="aside-index">A NOTE ON SCORES</span><p>Use these scores as a starting point. Your experience is more than a number.</p><div className="aside-line" /><span className="aside-index">KEEP YOUR VOICE</span><p>Use what feels true to your work.</p></div><Link to="/review" className="aside-link">Another role <span aria-hidden="true">↗</span></Link></aside>

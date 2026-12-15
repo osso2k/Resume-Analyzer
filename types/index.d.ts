@@ -8,6 +8,14 @@ interface FeedbackTip {
 interface FeedbackCategory {
   score: number;
   tips: FeedbackTip[];
+  ratings?: RubricRating[];
+}
+
+interface RubricRating {
+  id: string;
+  label: string;
+  level: number;
+  reason: string;
 }
 
 interface Feedback {
