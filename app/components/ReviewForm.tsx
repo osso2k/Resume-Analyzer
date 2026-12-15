@@ -58,7 +58,7 @@ export default function ReviewForm() {
       <label className="field description-field"><span>Role description <small>Optional</small></span><textarea name="jobDescription" placeholder="Paste the role details for a more tailored review…" rows={2} maxLength={8000} disabled={busy} /></label>
       <FileUploader file={file} onFileSelect={setFile} disabled={busy} />
       <p className="form-error" role="alert">{error}</p>
-      <div className="submit-row"><p className="privacy-copy"><span aria-hidden="true">✳</span> PDF · 10 MB max · Resume text is sent to the AI provider</p><button className="button button-primary analyze-button" type="submit" disabled={busy}>{busy ? <><span className="spinner" /> Reading…</> : <>Review my resume <span aria-hidden="true">↗</span></>}</button></div>
+      <div className="submit-row"><p className="privacy-copy"><span aria-hidden="true">✳</span> PDF · 10 MB max · Resume text is sent to the AI provider for review and verification</p><button className="button button-primary analyze-button" type="submit" disabled={busy}>{busy ? <><span className="spinner" /> Reading &amp; verifying…</> : <>Review my resume <span aria-hidden="true">↗</span></>}</button></div>
       <p className="fine-print">Feedback is guidance, not a hiring prediction.</p>
     </form>
   );
