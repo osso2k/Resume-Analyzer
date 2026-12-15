@@ -1117,3 +1117,21 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
 .rubric-details ul { padding-left: 20px; }
 .rubric-details li { margin: 10px 0; }
 .rubric-details li span { display: block; }
+
+.alignment-card {
+  padding: 24px 26px;
+  border: 2px solid #293044;
+  border-radius: 12px;
+  background: #fff8e8;
+  box-shadow: 0 5px 0 #293044;
+}
+.alignment-card h2 { font: 400 30px/1.1 "DM Serif Display", Georgia, serif; }
+.alignment-card > p:not(.eyebrow), .alignment-list p { color: #536274; line-height: 1.55; }
+.alignment-list { display: grid; gap: 16px; margin-top: 20px; }
+.alignment-list article { border-top: 1px solid #c7beaa; padding-top: 16px; }
+.alignment-list h3 { margin: 8px 0 4px; font-weight: 600; }
+.alignment-status { display: inline-block; padding: 3px 8px; border: 1px solid #657bb6; border-radius: 4px; font-size: 0.8rem; }
+.alignment-status.strong { background: #d3e7d2; color: #23482e; }
+.alignment-status.partial { background: #f6dfb3; color: #654214; }
+.alignment-status.missing { background: #f7d4c4; color: #743524; }
+@media (max-width: 700px) { .alignment-card { padding: 19px 16px; } }

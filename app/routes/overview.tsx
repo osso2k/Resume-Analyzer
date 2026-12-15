@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router";
 import ATS from "~/components/ATS";
 import Details from "~/components/Details";
 import Summary from "~/components/Summary";
+import RoleAlignment from "~/components/RoleAlignment";
 
 export const meta = () => [
   { title: "Resume notes · Resume Reviewer" },
@@ -42,6 +43,7 @@ export default function Overview() {
       <section className="report-content page-wrap">
         <div className="report-main-column">
           <Summary feedback={report.feedback} />
+          <RoleAlignment matches={report.feedback.roleAlignment} />
           <ATS score={report.feedback.ATS.score} suggestions={report.feedback.ATS.tips} ratings={report.feedback.ATS.ratings} />
           <Details feedback={report.feedback} />
         </div>

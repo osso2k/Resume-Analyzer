@@ -39,7 +39,7 @@ export function hasSourceEvidence(evidence: unknown, resumeText: string): eviden
     normalizeEvidence(resumeText).includes(normalizeEvidence(evidence));
 }
 
-export function parseFeedback(value: unknown, resumeText: string): Feedback | null {
+export function parseFeedback(value: unknown, resumeText: string, jobDescription = ""): Feedback | null {
   if (!value || typeof value !== "object") return null;
   const result = value as Record<string, unknown>;
   const categories = {} as Record<CategoryKey, FeedbackCategory>;
@@ -67,5 +67,28 @@ export function parseFeedback(value: unknown, resumeText: string): Feedback | nu
     categories[name] = { score, tips: category.tips as FeedbackTip[], ratings: checkedRatings };
     weightedScore += score * reviewRubric[name].weight / 100;
   }
-  return { ...categories, overallScore: Math.round(weightedScore) };
+  let roleAlignment: RoleAlignment[] | undefined;
+  if (jobDescription.trim()) {
+    if (!Array.isArray(result.roleAlignment) || result.roleAlignment.length < 1 || result.roleAlignment.length > 6) return null;
+    roleAlignment = [];
+    const seen = new Set<string>();
+    for (const item of result.roleAlignment) {
+      if (!item || typeof item.requirement !== "string" || item.requirement.length > 240 ||
+        normalizeEvidence(item.requirement).length < 4 ||
+        !normalizeEvidence(jobDescription).includes(normalizeEvidence(item.requirement)) ||
+        !["strong", "partial", "missing"].includes(item.assessment) ||
+        typeof item.reason !== "string" || !item.reason.trim() || item.reason.length > 500) return null;
+      const requirement = normalizeEvidence(item.requirement);
+      if (seen.has(requirement)) return null;
+      seen.add(requirement);
+      if (item.assessment !== "missing" && !hasSourceEvidence(item.evidence, resumeText)) return null;
+      roleAlignment.push({
+        requirement: item.requirement,
+        assessment: item.assessment,
+        ...(item.assessment !== "missing" ? { evidence: item.evidence } : {}),
+        reason: item.reason,
+      });
+    }
+  }
+  return { ...categories, overallScore: Math.round(weightedScore), ...(roleAlignment ? { roleAlignment } : {}) };
 }

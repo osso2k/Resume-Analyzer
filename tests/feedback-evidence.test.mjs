@@ -37,3 +37,20 @@ test("weights categories on the server and ignores model scores", () => {
   assert.equal(parsed.content.score, 100);
   assert.equal(parsed.overallScore, 83);
 });
+
+test("checks job requirements and resume evidence against their respective sources", () => {
+  const input = report();
+  const description = "Experience with FastAPI and automated testing.";
+  input.roleAlignment = [
+    { requirement: "FastAPI", assessment: "strong", evidence: "Implemented a FastAPI backend", reason: "Backend work is explicit." },
+    { requirement: "automated testing", assessment: "missing", reason: "No testing is described." },
+  ];
+  assert.equal(parseFeedback(input, resume, description).roleAlignment.length, 2);
+  input.roleAlignment[0].evidence = "Built a testing framework";
+  assert.equal(parseFeedback(input, resume, description), null);
+  input.roleAlignment[0].evidence = "Implemented a FastAPI backend";
+  input.roleAlignment[0].requirement = "Kubernetes";
+  assert.equal(parseFeedback(input, resume, description), null);
+  assert.equal(parseFeedback(report(), resume, description), null);
+  assert.equal(parseFeedback(report(), resume).roleAlignment, undefined);
+});

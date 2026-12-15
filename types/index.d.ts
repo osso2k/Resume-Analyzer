@@ -25,6 +25,14 @@ interface Feedback {
   content: FeedbackCategory;
   structure: FeedbackCategory;
   skills: FeedbackCategory;
+  roleAlignment?: RoleAlignment[];
+}
+
+interface RoleAlignment {
+  requirement: string;
+  assessment: "strong" | "partial" | "missing";
+  evidence?: string;
+  reason: string;
 }
 
 interface ResumeReport {
