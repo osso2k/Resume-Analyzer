@@ -2,6 +2,7 @@ interface FeedbackTip {
   type: "good" | "improve";
   tip: string;
   explanation?: string;
+  evidence?: string;
 }
 
 interface FeedbackCategory {

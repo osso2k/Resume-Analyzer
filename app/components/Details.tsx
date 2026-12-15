@@ -12,7 +12,7 @@ export default function Details({ feedback }: { feedback: Feedback }) {
       <div className="details-list">
         {groups.map(({ key, label, note }, index) => {
           const category = feedback[key];
-          return <details className="detail-group" key={key} open={index === 0}><summary><span className="detail-number">0{index + 1}</span><span className="detail-label"><strong>{label}</strong><small>{note}</small></span><span className="detail-score">{category.score}<small>/100</small></span><span className="detail-chevron" aria-hidden="true">＋</span></summary><div className="detail-tips">{category.tips.map((tip, tipIndex) => <article className="detail-tip" key={`${tip.tip}-${tipIndex}`}><span className={`tip-symbol ${tip.type}`} aria-hidden="true">{tip.type === "good" ? "✓" : "↗"}</span><div><h3>{tip.tip}</h3>{tip.explanation && <p>{tip.explanation}</p>}</div></article>)}</div></details>;
+          return <details className="detail-group" key={key} open={index === 0}><summary><span className="detail-number">0{index + 1}</span><span className="detail-label"><strong>{label}</strong><small>{note}</small></span><span className="detail-score">{category.score}<small>/100</small></span><span className="detail-chevron" aria-hidden="true">＋</span></summary><div className="detail-tips">{category.tips.map((tip, tipIndex) => <article className="detail-tip" key={`${tip.tip}-${tipIndex}`}><span className={`tip-symbol ${tip.type}`} aria-hidden="true">{tip.type === "good" ? "✓" : "↗"}</span><div><h3>{tip.tip}</h3>{tip.explanation && <p>{tip.explanation}</p>}{tip.evidence && <blockquote className="tip-evidence">{tip.evidence}</blockquote>}</div></article>)}</div></details>;
         })}
       </div>
     </section>
