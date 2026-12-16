@@ -39,6 +39,9 @@ test("default review completes with one provider request", async () => {
     const response = await action({ request: makeRequest() });
     assert.equal(sentBody.response_format.type, "json_schema");
     assert.equal(sentBody.response_format.json_schema.strict, true);
+    assert.equal(sentBody.model, "mock");
+    assert.equal(sentBody.max_tokens, 8192);
+    assert.equal(sentBody.reasoning.effort, "medium");
     assert.equal(calls, 1);
     assert.equal(response.status, 200);
     assert.equal((await response.json()).feedback.verification, "source");
@@ -53,7 +56,7 @@ test("default review completes with one provider request", async () => {
     globalThis.fetch = async (_url, options) => {
       calls++;
       if (calls === 1) return Response.json({ choices: [{ finish_reason: "length", message: { content: "{truncated" } }] });
-      assert.equal(JSON.parse(options.body).max_tokens, 4800);
+      assert.equal(JSON.parse(options.body).max_tokens, 12000);
       return Response.json({ choices: [{ message: { content: JSON.stringify(draft) } }] });
     };
     const recovered = await action({ request: makeRequest() });

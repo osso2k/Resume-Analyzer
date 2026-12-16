@@ -56,11 +56,11 @@ See an overall readiness score and specific feedback grouped into review areas.
 
    ```dotenv
    OPENROUTER_API_KEY=your_openrouter_api_key
-   OPENROUTER_MODEL=provider/model-name
+   OPENROUTER_MODEL=openai/gpt-oss-120b
    APP_URL=http://localhost:5173
    ```
 
-   The default `REVIEW_VERIFICATION_MODE=standard` uses one model request. Set it to `deep` to add a second model request that checks the meaning of the draft findings. Deep review can take longer and incur additional provider charges.
+   The default `openai/gpt-oss-120b` model supports structured JSON output and a large completion limit. Standard review uses one model request; set `REVIEW_VERIFICATION_MODE=deep` to add a second request that checks the draft findings. Deep review can take longer and incur additional provider charges.
 
 5. Start the development server.
 

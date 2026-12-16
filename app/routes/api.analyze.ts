@@ -97,7 +97,8 @@ export async function action({ request }: ActionFunctionArgs) {
       body: JSON.stringify({
         model,
         temperature: 0.2,
-        max_tokens: 3200,
+        reasoning: { effort: "medium" },
+        max_tokens: 8192,
         response_format: {
           type: "json_schema",
           json_schema: {
@@ -126,7 +127,8 @@ export async function action({ request }: ActionFunctionArgs) {
         body: JSON.stringify({
           model,
           temperature: 0,
-          max_tokens: 4800,
+          reasoning: { effort: "medium" },
+          max_tokens: 12_000,
           response_format: {
             type: "json_schema",
             json_schema: {
