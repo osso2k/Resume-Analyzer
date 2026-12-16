@@ -4,6 +4,7 @@ import ATS from "~/components/ATS";
 import Details from "~/components/Details";
 import Summary from "~/components/Summary";
 import RoleAlignment from "~/components/RoleAlignment";
+import CareerKit from "~/components/CareerKit";
 
 export const meta = () => [
   { title: "Resume notes · Resume Reviewer" },
@@ -46,6 +47,7 @@ export default function Overview() {
           <RoleAlignment matches={report.feedback.roleAlignment} />
           <ATS score={report.feedback.ATS.score} suggestions={report.feedback.ATS.tips} ratings={report.feedback.ATS.ratings} />
           <Details feedback={report.feedback} />
+          <CareerKit report={report} />
         </div>
         <aside className="report-aside"><div className="aside-card"><span className="aside-index">A NOTE ON SCORES</span><p>Use these scores as a starting point. Your experience is more than a number.</p><div className="aside-line" /><span className="aside-index">KEEP YOUR VOICE</span><p>Use what feels true to your work.</p>{report.feedback.verification && <><div className="aside-line" /><span className="aside-index">REVIEW CHECK</span><p>{report.feedback.verification === "deep" ? "A second model checked the draft feedback." : "Supporting excerpts were checked against the extracted résumé text."}</p></>}</div><Link to="/review" className="aside-link">Another role <span aria-hidden="true">↗</span></Link></aside>
       </section>

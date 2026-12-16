@@ -24,6 +24,10 @@ test("default review completes with one provider request", async () => {
       tips: [{ type: "good", tip: "Names the backend.", evidenceId: 0, explanation: "The framework is explicit." }],
     }]));
     draft.roleAlignment = [];
+    draft.careerKit = {
+      actions: ["resume", "online_presence", "project"].map((category) => ({ category, title: "Refine a clear example", why: "This fits the stated target role.", firstStep: "Pick one example and outline its result." })),
+      introductionDraft: "I am a software engineer who enjoys building useful products and solving practical problems. I have worked on backend systems and live scoreboards, and I am looking for a role where I can bring that experience to a thoughtful engineering team.",
+    };
     let calls = 0;
     let sentBody;
     globalThis.fetch = async (_url, options) => {
@@ -35,7 +39,7 @@ test("default review completes with one provider request", async () => {
     const makeRequest = () => new Request("http://localhost/api/analyze", {
       method: "POST",
       headers: { "x-forwarded-for": `review-test-${++requestId}` },
-      body: JSON.stringify({ resumeText: "Implemented a FastAPI backend with a 10-player limit. Built live scoreboards for multiplayer rooms.", jobTitle: "Software Engineer" }),
+      body: JSON.stringify({ resumeText: "Implemented a FastAPI backend with a 10-player limit. Built live scoreboards for multiplayer rooms.", jobTitle: "Software Engineer", profileAnswers: { field: "Software", targetRole: "Software Engineer" } }),
     });
     const response = await action({ request: makeRequest() });
     assert.equal(sentBody.response_format.type, "json_schema");
@@ -47,7 +51,9 @@ test("default review completes with one provider request", async () => {
     assert.deepEqual(sentBody.response_format.json_schema.schema.properties.ATS.properties.tips.items.required, ["type", "tip", "evidenceId", "explanation"]);
     assert.equal(calls, 1);
     assert.equal(response.status, 200);
-    assert.equal((await response.json()).feedback.verification, "source");
+    const responseBody = await response.json();
+    assert.equal(responseBody.feedback.verification, "source");
+    assert.equal(responseBody.careerKit.actions.length, 3);
     assert.match(response.headers.get("Server-Timing"), /analysis;dur=/);
 
     const unsupportedCitation = structuredClone(draft);

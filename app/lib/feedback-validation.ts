@@ -147,10 +147,51 @@ export function buildFeedbackJsonSchema(hasJobDescription: boolean, evidenceCoun
           additionalProperties: false,
         },
       },
+      careerKit: {
+        type: "object",
+        properties: {
+          actions: {
+            type: "array", minItems: 3, maxItems: 5,
+            items: {
+              type: "object",
+              properties: {
+                category: { type: "string", enum: ["resume", "online_presence", "project", "skills", "networking", "storytelling", "other"] },
+                title: { type: "string", minLength: 4, maxLength: 90 },
+                why: { type: "string", minLength: 8, maxLength: 240 },
+                firstStep: { type: "string", minLength: 8, maxLength: 200 },
+              },
+              required: ["category", "title", "why", "firstStep"],
+              additionalProperties: false,
+            },
+          },
+          introductionDraft: { type: "string", minLength: 40, maxLength: 900 },
+        },
+        required: ["actions", "introductionDraft"],
+        additionalProperties: false,
+      },
     },
-    required: [...scoreCategories, "roleAlignment"],
+    required: [...scoreCategories, "roleAlignment", "careerKit"],
     additionalProperties: false,
   };
+}
+
+export function parseCareerKit(value: unknown): CareerKit | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const result = value as Record<string, unknown>;
+  if (typeof result.introductionDraft !== "string" || result.introductionDraft.trim().length < 40 || result.introductionDraft.length > 900 ||
+    !Array.isArray(result.actions) || result.actions.length < 3 || result.actions.length > 5) return null;
+  const categories = ["resume", "online_presence", "project", "skills", "networking", "storytelling", "other"];
+  const actions: StandOutAction[] = [];
+  for (const item of result.actions) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) return null;
+    const action = item as Record<string, unknown>;
+    if (typeof action.category !== "string" || !categories.includes(action.category) ||
+      typeof action.title !== "string" || action.title.trim().length < 4 || action.title.length > 90 ||
+      typeof action.why !== "string" || action.why.trim().length < 8 || action.why.length > 240 ||
+      typeof action.firstStep !== "string" || action.firstStep.trim().length < 8 || action.firstStep.length > 200) return null;
+    actions.push({ category: action.category as StandOutAction["category"], title: action.title.trim(), why: action.why.trim(), firstStep: action.firstStep.trim() });
+  }
+  return { actions, introductionDraft: result.introductionDraft.trim() };
 }
 
 export function normalizeEvidence(text: string): string {

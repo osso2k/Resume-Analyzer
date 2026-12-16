@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { loadTypeScript } from "./load-typescript.mjs";
 
-const { parseFeedback, hasSourceEvidence, scoreCategories, reviewRubric, buildFeedbackJsonSchema, buildEvidenceExcerpts, hydrateEvidenceIds } = await loadTypeScript(new URL("../app/lib/feedback-validation.ts", import.meta.url));
+const { parseFeedback, parseCareerKit, hasSourceEvidence, scoreCategories, reviewRubric, buildFeedbackJsonSchema, buildEvidenceExcerpts, hydrateEvidenceIds } = await loadTypeScript(new URL("../app/lib/feedback-validation.ts", import.meta.url));
 const resume = "Implemented a FastAPI backend with a 10-player limit.";
 const tip = { type: "good", tip: "Describes backend work.", evidence: "Implemented a FastAPI backend", explanation: "Names the contribution." };
 const report = () => Object.fromEntries(scoreCategories.map((key) => [key, {
@@ -58,7 +58,7 @@ test("checks job requirements and resume evidence against their respective sourc
 test("builds strict schemas for reviews with and without a job description", () => {
   const withDescription = buildFeedbackJsonSchema(true);
   const withoutDescription = buildFeedbackJsonSchema(false);
-  assert.deepEqual(withDescription.required, [...scoreCategories, "roleAlignment"]);
+  assert.deepEqual(withDescription.required, [...scoreCategories, "roleAlignment", "careerKit"]);
   assert.equal(withDescription.properties.roleAlignment.minItems, 1);
   assert.equal(withoutDescription.properties.roleAlignment.maxItems, 0);
   assert.equal(withDescription.additionalProperties, false);
@@ -68,6 +68,14 @@ test("builds strict schemas for reviews with and without a job description", () 
   assert.deepEqual(tipSchema.required, ["type", "tip", "evidenceId", "explanation"]);
   assert.ok(alignmentSchema.properties.evidenceId.enum.includes(-1));
   assert.deepEqual(alignmentSchema.required, ["requirement", "assessment", "evidenceId", "reason"]);
+  assert.equal(withDescription.properties.careerKit.properties.actions.maxItems, 5);
+});
+
+test("validates complete, bounded career next steps", () => {
+  const kit = { actions: ["resume", "online_presence", "project"].map((category) => ({ category, title: "Make one improvement", why: "This matches your stated direction.", firstStep: "Choose one example to refine this week." })), introductionDraft: "I work in product design and bring a thoughtful, evidence-led approach to the problems I take on. I am now looking for a role where I can contribute to clear, useful experiences." };
+  assert.equal(parseCareerKit(kit).actions.length, 3);
+  assert.equal(parseCareerKit({ ...kit, actions: kit.actions.slice(0, 2) }), null);
+  assert.equal(parseCareerKit({ ...kit, introductionDraft: "Too short" }), null);
 });
 
 test("resolves model evidence IDs to exact resume excerpts before validation", () => {

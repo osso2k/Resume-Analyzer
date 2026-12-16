@@ -43,4 +43,32 @@ interface ResumeReport {
   jobTitle: string;
   createdAt: string;
   feedback: Feedback;
+  profileAnswers?: ProfileAnswers;
+  careerKit?: CareerKit;
+}
+
+interface ProfileAnswers {
+  field: string;
+  targetRole: string;
+  strongestArea?: string;
+  proudProject?: string;
+  impact?: string;
+  skills?: string;
+  preferredWork?: string;
+  differentiator?: string;
+  onlinePresence?: string;
+  companyName?: string;
+  jobDescription?: string;
+}
+
+interface StandOutAction {
+  category: "resume" | "online_presence" | "project" | "skills" | "networking" | "storytelling" | "other";
+  title: string;
+  why: string;
+  firstStep: string;
+}
+
+interface CareerKit {
+  actions: StandOutAction[];
+  introductionDraft: string;
 }
