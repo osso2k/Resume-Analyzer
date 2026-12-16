@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { loadTypeScript } from "./load-typescript.mjs";
 
-const { parseFeedback, hasSourceEvidence, scoreCategories, reviewRubric, buildFeedbackJsonSchema } = await loadTypeScript(new URL("../app/lib/feedback-validation.ts", import.meta.url));
+const { parseFeedback, hasSourceEvidence, scoreCategories, reviewRubric, buildFeedbackJsonSchema, buildEvidenceExcerpts, hydrateEvidenceIds } = await loadTypeScript(new URL("../app/lib/feedback-validation.ts", import.meta.url));
 const resume = "Implemented a FastAPI backend with a 10-player limit.";
 const tip = { type: "good", tip: "Describes backend work.", evidence: "Implemented a FastAPI backend", explanation: "Names the contribution." };
 const report = () => Object.fromEntries(scoreCategories.map((key) => [key, {
@@ -62,5 +62,27 @@ test("builds strict schemas for reviews with and without a job description", () 
   assert.equal(withDescription.properties.roleAlignment.minItems, 1);
   assert.equal(withoutDescription.properties.roleAlignment.maxItems, 0);
   assert.equal(withDescription.additionalProperties, false);
-  assert.equal(withDescription.properties.ATS.properties.tips.items.properties.evidence.minLength, 8);
+  const tipSchema = withDescription.properties.ATS.properties.tips.items;
+  const alignmentSchema = withDescription.properties.roleAlignment.items;
+  assert.deepEqual(tipSchema.properties.evidenceId.enum, [0]);
+  assert.deepEqual(tipSchema.required, ["type", "tip", "evidenceId", "explanation"]);
+  assert.ok(alignmentSchema.properties.evidenceId.enum.includes(-1));
+  assert.deepEqual(alignmentSchema.required, ["requirement", "assessment", "evidenceId", "reason"]);
+});
+
+test("resolves model evidence IDs to exact resume excerpts before validation", () => {
+  const source = "EXPERIENCE\nBuilt a scheduling API with TypeScript and PostgreSQL.\nImproved query time by 28 percent.";
+  const excerpts = buildEvidenceExcerpts(source);
+  const id = excerpts.findIndex((excerpt) => excerpt.includes("scheduling API"));
+  assert.notEqual(id, -1);
+
+  const raw = report();
+  for (const key of scoreCategories) {
+    raw[key].tips[0].evidenceId = id;
+    delete raw[key].tips[0].evidence;
+  }
+  const hydrated = hydrateEvidenceIds(raw, excerpts);
+  assert.equal(hydrated.ATS.tips[0].evidence, excerpts[id]);
+  assert.equal(hydrated.ATS.tips[0].evidenceId, undefined);
+  assert.ok(parseFeedback(hydrated, source));
 });

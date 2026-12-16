@@ -29,7 +29,67 @@ export const reviewRubric: Record<CategoryKey, { weight: number; criteria: Recor
   } },
 };
 
-export function buildFeedbackJsonSchema(hasJobDescription: boolean) {
+export function buildEvidenceExcerpts(resumeText: string, limit = 80): string[] {
+  const candidates: string[] = [];
+  for (const segment of resumeText.split(/\r?\n|(?<=[.!?])\s+/)) {
+    const text = segment.replace(/\s+/g, " ").trim();
+    if (text.length <= 180) {
+      if (text.length >= 8) candidates.push(text);
+      continue;
+    }
+    const words = text.split(" ");
+    let excerpt = "";
+    for (const word of words) {
+      const next = excerpt ? excerpt + " " + word : word;
+      if (next.length > 180 && excerpt.length >= 8) {
+        candidates.push(excerpt);
+        excerpt = word;
+      } else {
+        excerpt = next;
+      }
+    }
+    if (excerpt.length >= 8) candidates.push(excerpt);
+  }
+  const unique = [...new Set(candidates)];
+  if (unique.length <= limit) return unique;
+  if (limit <= 1) return [unique[0]];
+  return Array.from({ length: limit }, (_, index) => unique[Math.round(index * (unique.length - 1) / (limit - 1))]);
+}
+
+export function hydrateEvidenceIds(value: unknown, excerpts: string[]): Record<string, unknown> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  const hydrated = { ...(value as Record<string, unknown>) };
+  for (const name of scoreCategories) {
+    const category = hydrated[name];
+    if (!category || typeof category !== "object" || Array.isArray(category)) continue;
+    const record = { ...(category as Record<string, unknown>) };
+    if (Array.isArray(record.tips)) {
+      record.tips = record.tips.map((tip) => {
+        if (!tip || typeof tip !== "object" || Array.isArray(tip)) return tip;
+        const item = { ...(tip as Record<string, unknown>) };
+        const id = item.evidenceId;
+        delete item.evidenceId;
+        item.evidence = Number.isInteger(id) && (id as number) >= 0 ? excerpts[id as number] ?? "" : "";
+        return item;
+      });
+    }
+    hydrated[name] = record;
+  }
+  if (Array.isArray(hydrated.roleAlignment)) {
+    hydrated.roleAlignment = hydrated.roleAlignment.map((entry) => {
+      if (!entry || typeof entry !== "object" || Array.isArray(entry)) return entry;
+      const item = { ...(entry as Record<string, unknown>) };
+      const id = item.evidenceId;
+      delete item.evidenceId;
+      item.evidence = Number.isInteger(id) && (id as number) >= 0 ? excerpts[id as number] ?? "" : "";
+      return item;
+    });
+  }
+  return hydrated;
+}
+
+export function buildFeedbackJsonSchema(hasJobDescription: boolean, evidenceCount = 1) {
+  const evidenceIds = Array.from({ length: Math.max(1, evidenceCount) }, (_, index) => index);
   const categories = Object.fromEntries(scoreCategories.map((name) => [name, {
     type: "object",
     properties: {
@@ -56,10 +116,10 @@ export function buildFeedbackJsonSchema(hasJobDescription: boolean) {
           properties: {
             type: { type: "string", enum: ["good", "improve"] },
             tip: { type: "string", minLength: 1, maxLength: 180 },
-            evidence: { type: "string", minLength: 8, maxLength: 240 },
+            evidenceId: { type: "integer", enum: evidenceIds },
             explanation: { type: "string", minLength: 1, maxLength: 800 },
           },
-          required: ["type", "tip", "evidence", "explanation"],
+          required: ["type", "tip", "evidenceId", "explanation"],
           additionalProperties: false,
         },
       },
@@ -80,10 +140,10 @@ export function buildFeedbackJsonSchema(hasJobDescription: boolean) {
           properties: {
             requirement: { type: "string", minLength: 4, maxLength: 240 },
             assessment: { type: "string", enum: ["strong", "partial", "missing"] },
-            evidence: { type: "string", maxLength: 240 },
+            evidenceId: { type: "integer", enum: [-1, ...evidenceIds] },
             reason: { type: "string", minLength: 1, maxLength: 500 },
           },
-          required: ["requirement", "assessment", "evidence", "reason"],
+          required: ["requirement", "assessment", "evidenceId", "reason"],
           additionalProperties: false,
         },
       },

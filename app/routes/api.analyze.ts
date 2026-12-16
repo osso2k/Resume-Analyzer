@@ -1,6 +1,6 @@
 import type { ActionFunctionArgs } from "react-router";
 import { findDateRanges } from "~/lib/resume-dates";
-import { buildFeedbackJsonSchema, parseFeedback, reviewRubric, scoreCategories } from "~/lib/feedback-validation";
+import { buildEvidenceExcerpts, buildFeedbackJsonSchema, hydrateEvidenceIds, parseFeedback, reviewRubric, scoreCategories } from "~/lib/feedback-validation";
 import { applyVerification } from "~/lib/review-verification";
 import { emptyModelOutputError, getModelOutput } from "~/lib/model-response";
 
@@ -35,9 +35,9 @@ export async function action({ request }: ActionFunctionArgs) {
   const apiKey = process.env.OPENROUTER_API_KEY;
   const model = process.env.OPENROUTER_MODEL;
   if (!apiKey || !model) {
-    return json({ error: "Analysis is not configured yet. Add OPENROUTER_API_KEY and OPENROUTER_MODEL to the server environment." }, 503);
+    return json({ error: "Analysis is not configured yet. Add OPENROUTER_API_KEY and OPENROUTER_MODEL to the server environment.", stage: "analysis" }, 503);
   }
-  if (isRateLimited(request)) return json({ error: "You’ve made several requests. Please wait a minute and try again." }, 429);
+  if (isRateLimited(request)) return json({ error: "You’ve made several requests. Please wait a minute and try again.", stage: "analysis" }, 429);
 
   let payload: { resumeText?: unknown; jobTitle?: unknown; companyName?: unknown; jobDescription?: unknown };
   try {
@@ -59,8 +59,9 @@ export async function action({ request }: ActionFunctionArgs) {
   const now = new Date();
   const currentDate = now.toISOString().slice(0, 10);
   const dateFindings = findDateRanges(resumeText, now);
+  const evidenceExcerpts = buildEvidenceExcerpts(resumeText);
   const started = performance.now();
-  let phase: "analysis" | "verification" = "analysis";
+  let phase: "analysis" | "format" | "evidence" | "verification" = "analysis";
   const deepVerification = process.env.REVIEW_VERIFICATION_MODE === "deep";
   try {
     const analysisMessages = [
@@ -79,9 +80,11 @@ export async function action({ request }: ActionFunctionArgs) {
           "Job description: " + (jobDescription || "Not provided"),
           "Resume text:",
           resumeText,
+          "Evidence excerpts (cite by evidenceId; use only these IDs):",
+          evidenceExcerpts.map((excerpt, id) => `${id}: ${excerpt}`).join("\n"),
           "Rubric criteria: " + JSON.stringify(reviewRubric),
-          "Rate each criterion from 0 to 4. 0 means no evidence, 1 limited, 2 developing, 3 strong, and 4 exceptional evidence. Explain each rating briefly using the resume. Use only extracted text for ATS and structure judgments. Compare up to 6 explicit job requirements when a description is provided. Copy requirements verbatim, quote resume evidence for strong and partial matches, and use missing only for absent evidence. When only a role title is supplied, avoid inventing specific requirements. Return 1 or 2 distinct, concise tips per category. Keep rating reasons brief. Check claims against excerpts and check dates. Each tip type must be good or improve. Each role assessment must be strong, partial, or missing.",
-          "Return only JSON matching the response schema. Use one or two concise tips per category with exact résumé excerpts. Keep rating reasons brief.",
+          "Rate each criterion from 0 to 4. 0 means no evidence, 1 limited, 2 developing, 3 strong, and 4 exceptional evidence. Explain each rating briefly using the resume. Use only extracted text for ATS and structure judgments. Compare up to 6 explicit job requirements when a description is provided. Copy requirements verbatim. For each tip, provide the evidenceId of the excerpt that supports it. Use one concise tip per category. For role alignment, use evidenceId -1 only when assessment is missing; otherwise use a supporting excerpt ID. When only a role title is supplied, avoid inventing specific requirements. Keep reasons brief, check dates, and use only evidence IDs listed above. Each tip type must be good or improve. Each role assessment must be strong, partial, or missing.",
+          "Return only JSON matching the response schema. Cite source excerpts by evidenceId, never by rewriting their text.",
         ].join("\n"),
       },
     ];
@@ -104,7 +107,7 @@ export async function action({ request }: ActionFunctionArgs) {
           json_schema: {
             name: "resume_review",
             strict: true,
-            schema: buildFeedbackJsonSchema(Boolean(jobDescription)),
+            schema: buildFeedbackJsonSchema(Boolean(jobDescription), evidenceExcerpts.length),
           },
         },
         messages: analysisMessages,
@@ -117,7 +120,7 @@ export async function action({ request }: ActionFunctionArgs) {
         : response.status >= 500
           ? "The analysis service is temporarily unavailable. Please try again shortly."
           : "The analysis service could not process this request. Check the model configuration.";
-      return json({ error: message }, response.status === 429 ? 429 : 502);
+      return json({ error: message, stage: "analysis" }, response.status === 429 ? 429 : 502);
     }
     let output = getModelOutput(await response.json());
     if ((!output.text || output.finishReason === "length") && !output.refused) {
@@ -134,29 +137,31 @@ export async function action({ request }: ActionFunctionArgs) {
             json_schema: {
               name: "resume_review",
               strict: true,
-              schema: buildFeedbackJsonSchema(Boolean(jobDescription)),
+              schema: buildFeedbackJsonSchema(Boolean(jobDescription), evidenceExcerpts.length),
             },
           },
           messages: [
-            { role: "system", content: analysisMessages[0].content + " Return the complete JSON output. Keep rating reasons under 8 words and give only one brief tip per category." },
+            { role: "system", content: analysisMessages[0].content + " Return the complete JSON output. Keep rating reasons under 8 words and give only one brief tip per category. Cite evidence only with the provided IDs." },
             analysisMessages[1],
           ],
         }),
         signal: AbortSignal.any([request.signal, AbortSignal.timeout(20_000)]),
       });
       if (retry.ok) output = getModelOutput(await retry.json());
-      else if (retry.status === 429) return json({ error: "The AI model is busy. Please wait a moment and try again." }, 429);
+      else if (retry.status === 429) return json({ error: "The AI model is busy. Please wait a moment and try again.", stage: "analysis" }, 429);
     }
-    if (!output.text) return json({ error: emptyModelOutputError(output.finishReason, output.refused) }, 502);
+    if (!output.text) return json({ error: emptyModelOutputError(output.finishReason, output.refused), stage: "analysis" }, 502);
     const content = output.text;
+    phase = "format";
     let raw: unknown;
     try {
       raw = JSON.parse(content.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, ""));
     } catch {
-      return json({ error: "The AI provider returned an incomplete review. Please try again." }, 502);
+      return json({ error: "The AI provider returned an incomplete review. Please try again.", stage: "format" }, 502);
     }
-    const feedback = parseFeedback(raw, resumeText, jobDescription);
-    if (!feedback) return json({ error: "The model returned feedback without complete supporting evidence. Please try again." }, 502);
+    phase = "evidence";
+    const feedback = parseFeedback(hydrateEvidenceIds(raw, evidenceExcerpts), resumeText, jobDescription);
+    if (!feedback) return json({ error: "The review failed its supporting evidence check. The model did not cite a valid résumé excerpt.", stage: "evidence" }, 502);
     if (!deepVerification) {
       return Response.json({ feedback: { ...feedback, verification: "source" } }, {
         headers: { "Cache-Control": "no-store", "Server-Timing": `analysis;dur=${Math.round(performance.now() - started)}` },
@@ -192,14 +197,14 @@ export async function action({ request }: ActionFunctionArgs) {
       signal: AbortSignal.any([request.signal, AbortSignal.timeout(20_000)]),
     });
     if (!verificationResponse.ok) {
-      return json({ error: "The review verification service is unavailable. Please try again shortly." }, verificationResponse.status === 429 ? 429 : 502);
+      return json({ error: "The review verification service is unavailable. Please try again shortly.", stage: "verification" }, verificationResponse.status === 429 ? 429 : 502);
     }
     const verificationResult = await verificationResponse.json() as { choices?: { message?: { content?: string | null } }[] };
     const verdictText = verificationResult.choices?.[0]?.message?.content;
-    if (!verdictText) return json({ error: "The review could not be verified. Please try again." }, 502);
+    if (!verdictText) return json({ error: "The review could not be verified. Please try again.", stage: "verification" }, 502);
     const verdict = JSON.parse(verdictText.replace(/^```json\s*/i, "").replace(/\s*```$/, ""));
     const verified = applyVerification(feedback, verdict);
-    if (!verified) return json({ error: "The review could not be verified against your resume. Please try again." }, 502);
+    if (!verified) return json({ error: "The review could not be verified against your resume. Please try again.", stage: "verification" }, 502);
     return Response.json({ feedback: { ...verified, verification: "deep" } }, {
       headers: { "Cache-Control": "no-store", "Server-Timing": `review;dur=${Math.round(performance.now() - started)}` },
     });
@@ -207,8 +212,8 @@ export async function action({ request }: ActionFunctionArgs) {
     if (error instanceof Error && error.name === "TimeoutError") {
       return json({ error: phase === "verification"
         ? "The extra verification took too long. Try again or ask the administrator to use standard review mode."
-        : "The AI provider took too long to respond. Please try again shortly." }, 504);
+        : "The AI provider took too long to respond. Please try again shortly.", stage: phase }, 504);
     }
-    return json({ error: "We couldn't complete the analysis. Please try again." }, 502);
+    return json({ error: "We couldn't complete the analysis. Please try again.", stage: phase }, 502);
   }
 }

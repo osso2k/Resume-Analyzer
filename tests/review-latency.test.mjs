@@ -21,8 +21,9 @@ test("default review completes with one provider request", async () => {
     const { scoreCategories, reviewRubric } = await server.ssrLoadModule("/app/lib/feedback-validation.ts");
     const draft = Object.fromEntries(scoreCategories.map((key) => [key, {
       ratings: Object.fromEntries(Object.keys(reviewRubric[key].criteria).map((id) => [id, { level: 3, reason: "Specific work is described." }])),
-      tips: [{ type: "good", tip: "Names the backend.", evidence: "Implemented a FastAPI backend", explanation: "The framework is explicit." }],
+      tips: [{ type: "good", tip: "Names the backend.", evidenceId: 0, explanation: "The framework is explicit." }],
     }]));
+    draft.roleAlignment = [];
     let calls = 0;
     let sentBody;
     globalThis.fetch = async (_url, options) => {
@@ -42,10 +43,19 @@ test("default review completes with one provider request", async () => {
     assert.equal(sentBody.model, "mock");
     assert.equal(sentBody.max_tokens, 8192);
     assert.equal(sentBody.reasoning.effort, "medium");
+    assert.deepEqual(sentBody.response_format.json_schema.schema.properties.ATS.properties.tips.items.properties.evidenceId.enum, [0, 1]);
+    assert.deepEqual(sentBody.response_format.json_schema.schema.properties.ATS.properties.tips.items.required, ["type", "tip", "evidenceId", "explanation"]);
     assert.equal(calls, 1);
     assert.equal(response.status, 200);
     assert.equal((await response.json()).feedback.verification, "source");
     assert.match(response.headers.get("Server-Timing"), /analysis;dur=/);
+
+    const unsupportedCitation = structuredClone(draft);
+    for (const key of scoreCategories) unsupportedCitation[key].tips[0].evidenceId = 99;
+    globalThis.fetch = async () => Response.json({ choices: [{ message: { content: JSON.stringify(unsupportedCitation) } }] });
+    const rejected = await action({ request: makeRequest() });
+    assert.equal(rejected.status, 502);
+    assert.equal((await rejected.json()).stage, "evidence");
 
     globalThis.fetch = async () => Response.json({ choices: [{ message: { content: "{truncated" } }] });
     const malformed = await action({ request: makeRequest() });
