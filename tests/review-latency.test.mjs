@@ -38,6 +38,17 @@ test("default review completes with one provider request", async () => {
     assert.equal((await response.json()).feedback.verification, "source");
     assert.match(response.headers.get("Server-Timing"), /analysis;dur=/);
 
+    calls = 0;
+    globalThis.fetch = async (_url, options) => {
+      calls++;
+      if (calls === 1) return Response.json({ choices: [{ finish_reason: "length", message: { content: "{truncated" } }] });
+      assert.equal(JSON.parse(options.body).max_tokens, 4800);
+      return Response.json({ choices: [{ message: { content: JSON.stringify(draft) } }] });
+    };
+    const recovered = await action({ request: makeRequest() });
+    assert.equal(recovered.status, 200);
+    assert.equal(calls, 2);
+
     process.env.REVIEW_VERIFICATION_MODE = "deep";
     calls = 0;
     globalThis.fetch = async (_url, options) => {
