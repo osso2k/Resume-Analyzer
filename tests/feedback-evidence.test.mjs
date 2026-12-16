@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { loadTypeScript } from "./load-typescript.mjs";
 
-const { parseFeedback, hasSourceEvidence, scoreCategories, reviewRubric } = await loadTypeScript(new URL("../app/lib/feedback-validation.ts", import.meta.url));
+const { parseFeedback, hasSourceEvidence, scoreCategories, reviewRubric, buildFeedbackJsonSchema } = await loadTypeScript(new URL("../app/lib/feedback-validation.ts", import.meta.url));
 const resume = "Implemented a FastAPI backend with a 10-player limit.";
 const tip = { type: "good", tip: "Describes backend work.", evidence: "Implemented a FastAPI backend", explanation: "Names the contribution." };
 const report = () => Object.fromEntries(scoreCategories.map((key) => [key, {
@@ -53,4 +53,14 @@ test("checks job requirements and resume evidence against their respective sourc
   assert.equal(parseFeedback(input, resume, description), null);
   assert.equal(parseFeedback(report(), resume, description), null);
   assert.equal(parseFeedback(report(), resume).roleAlignment, undefined);
+});
+
+test("builds strict schemas for reviews with and without a job description", () => {
+  const withDescription = buildFeedbackJsonSchema(true);
+  const withoutDescription = buildFeedbackJsonSchema(false);
+  assert.deepEqual(withDescription.required, [...scoreCategories, "roleAlignment"]);
+  assert.equal(withDescription.properties.roleAlignment.minItems, 1);
+  assert.equal(withoutDescription.properties.roleAlignment.maxItems, 0);
+  assert.equal(withDescription.additionalProperties, false);
+  assert.equal(withDescription.properties.ATS.properties.tips.items.properties.evidence.minLength, 8);
 });

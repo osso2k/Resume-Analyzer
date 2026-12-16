@@ -20,3 +20,10 @@ test("distinguishes reversed ranges, future starts, and ongoing work", () => {
 test("does not infer exact days from year or month precision", () => {
   assert.deepEqual(findDateRanges("2026 – Present; Dec 2026 – Present; 2025 – 2026", now), []);
 });
+
+test("recognizes an explicitly expected graduation date", () => {
+  const findings = findDateRanges("Bachelor of Science Sep. 2025 – Expected May 2029", now);
+  assert.deepEqual(findings.map(({ text, kind }) => ({ text, kind })), [
+    { text: "Sep. 2025 – Expected May 2029", kind: "future-end" },
+  ]);
+});

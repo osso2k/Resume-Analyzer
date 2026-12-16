@@ -10,12 +10,13 @@ const months: Record<string, number> = {
 };
 const monthPattern = "(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)";
 const datePattern = "(?:" + monthPattern + "\\.?\\s+)?(?:19|20)\\d{2}";
-const rangePattern = new RegExp("\\b(" + datePattern + ")\\s*(?:[–—-]|\\bto\\b)\\s*(" + datePattern + "|Present|Current|Now)\\b", "gi");
+const rangePattern = new RegExp("\\b(" + datePattern + ")\\s*(?:[–—-]|\\bto\\b)\\s*((?:(?:Expected|Anticipated)\\s+)?" + datePattern + "|Present|Current|Now)\\b", "gi");
 
 function bounds(value: string): { first: number; last: number } | null {
   const year = Number(value.match(/\d{4}/)?.[0]);
   if (!year) return null;
-  const monthName = value.match(/^[a-z]+/i)?.[0].slice(0, 3).toLowerCase();
+  const normalized = value.replace(/^(?:Expected|Anticipated)\s+/i, "");
+  const monthName = normalized.match(/^[a-z]+/i)?.[0].slice(0, 3).toLowerCase();
   const month = monthName === undefined ? undefined : months[monthName];
   if (monthName && month === undefined) return null;
   return month === undefined

@@ -1,6 +1,6 @@
 import type { ActionFunctionArgs } from "react-router";
 import { findDateRanges } from "~/lib/resume-dates";
-import { parseFeedback, reviewRubric, scoreCategories } from "~/lib/feedback-validation";
+import { buildFeedbackJsonSchema, parseFeedback, reviewRubric, scoreCategories } from "~/lib/feedback-validation";
 import { applyVerification } from "~/lib/review-verification";
 import { emptyModelOutputError, getModelOutput } from "~/lib/model-response";
 
@@ -56,13 +56,6 @@ export async function action({ request }: ActionFunctionArgs) {
     return json({ error: "Please check the role details and try again." }, 400);
   }
 
-  const schema = JSON.stringify({ ...Object.fromEntries(scoreCategories.map((name) => [name, {
-    ratings: Object.fromEntries(Object.keys(reviewRubric[name].criteria).map((id) => [id, { level: 0, reason: "Explain the rating" }])),
-    tips: [{ type: "good", tip: "Specific observation", evidence: "Exact resume excerpt", explanation: "Explain the observation" }],
-  }])), ...(jobDescription ? {
-    roleAlignment: [{ requirement: "Exact job description excerpt", assessment: "strong", evidence: "Exact resume excerpt for strong or partial", reason: "Explain the match or missing evidence" }],
-  } : {}) });
-
   const now = new Date();
   const currentDate = now.toISOString().slice(0, 10);
   const dateFindings = findDateRanges(resumeText, now);
@@ -88,7 +81,7 @@ export async function action({ request }: ActionFunctionArgs) {
           resumeText,
           "Rubric criteria: " + JSON.stringify(reviewRubric),
           "Rate each criterion from 0 to 4. 0 means no evidence, 1 limited, 2 developing, 3 strong, and 4 exceptional evidence. Explain each rating briefly using the resume. Use only extracted text for ATS and structure judgments. Compare up to 6 explicit job requirements when a description is provided. Copy requirements verbatim, quote resume evidence for strong and partial matches, and use missing only for absent evidence. When only a role title is supplied, avoid inventing specific requirements. Return 1 or 2 distinct, concise tips per category. Keep rating reasons brief. Check claims against excerpts and check dates. Each tip type must be good or improve. Each role assessment must be strong, partial, or missing.",
-          "Use this JSON shape and replace the example values: " + schema,
+          "Return only JSON matching the response schema. Use one or two concise tips per category with exact résumé excerpts. Keep rating reasons brief.",
         ].join("\n"),
       },
     ];
@@ -101,7 +94,20 @@ export async function action({ request }: ActionFunctionArgs) {
     const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
       method: "POST",
       headers: requestHeaders,
-      body: JSON.stringify({ model, temperature: 0.2, max_tokens: 3200, messages: analysisMessages }),
+      body: JSON.stringify({
+        model,
+        temperature: 0.2,
+        max_tokens: 3200,
+        response_format: {
+          type: "json_schema",
+          json_schema: {
+            name: "resume_review",
+            strict: true,
+            schema: buildFeedbackJsonSchema(Boolean(jobDescription)),
+          },
+        },
+        messages: analysisMessages,
+      }),
       signal: AbortSignal.any([request.signal, AbortSignal.timeout(50_000)]),
     });
     if (!response.ok) {
@@ -121,6 +127,14 @@ export async function action({ request }: ActionFunctionArgs) {
           model,
           temperature: 0,
           max_tokens: 4800,
+          response_format: {
+            type: "json_schema",
+            json_schema: {
+              name: "resume_review",
+              strict: true,
+              schema: buildFeedbackJsonSchema(Boolean(jobDescription)),
+            },
+          },
           messages: [
             { role: "system", content: analysisMessages[0].content + " Return the complete JSON output. Keep rating reasons under 8 words and give only one brief tip per category." },
             analysisMessages[1],
@@ -133,7 +147,12 @@ export async function action({ request }: ActionFunctionArgs) {
     }
     if (!output.text) return json({ error: emptyModelOutputError(output.finishReason, output.refused) }, 502);
     const content = output.text;
-    const raw = JSON.parse(content.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, ""));
+    let raw: unknown;
+    try {
+      raw = JSON.parse(content.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, ""));
+    } catch {
+      return json({ error: "The AI provider returned an incomplete review. Please try again." }, 502);
+    }
     const feedback = parseFeedback(raw, resumeText, jobDescription);
     if (!feedback) return json({ error: "The model returned feedback without complete supporting evidence. Please try again." }, 502);
     if (!deepVerification) {

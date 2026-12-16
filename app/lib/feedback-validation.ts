@@ -29,6 +29,70 @@ export const reviewRubric: Record<CategoryKey, { weight: number; criteria: Recor
   } },
 };
 
+export function buildFeedbackJsonSchema(hasJobDescription: boolean) {
+  const categories = Object.fromEntries(scoreCategories.map((name) => [name, {
+    type: "object",
+    properties: {
+      ratings: {
+        type: "object",
+        properties: Object.fromEntries(Object.keys(reviewRubric[name].criteria).map((id) => [id, {
+          type: "object",
+          properties: {
+            level: { type: "integer", enum: [0, 1, 2, 3, 4] },
+            reason: { type: "string", minLength: 1, maxLength: 400 },
+          },
+          required: ["level", "reason"],
+          additionalProperties: false,
+        }])),
+        required: Object.keys(reviewRubric[name].criteria),
+        additionalProperties: false,
+      },
+      tips: {
+        type: "array",
+        minItems: 1,
+        maxItems: 2,
+        items: {
+          type: "object",
+          properties: {
+            type: { type: "string", enum: ["good", "improve"] },
+            tip: { type: "string", minLength: 1, maxLength: 180 },
+            evidence: { type: "string", minLength: 8, maxLength: 240 },
+            explanation: { type: "string", minLength: 1, maxLength: 800 },
+          },
+          required: ["type", "tip", "evidence", "explanation"],
+          additionalProperties: false,
+        },
+      },
+    },
+    required: ["ratings", "tips"],
+    additionalProperties: false,
+  }]));
+  return {
+    type: "object",
+    properties: {
+      ...categories,
+      roleAlignment: {
+        type: "array",
+        minItems: hasJobDescription ? 1 : 0,
+        maxItems: hasJobDescription ? 6 : 0,
+        items: {
+          type: "object",
+          properties: {
+            requirement: { type: "string", minLength: 4, maxLength: 240 },
+            assessment: { type: "string", enum: ["strong", "partial", "missing"] },
+            evidence: { type: "string", maxLength: 240 },
+            reason: { type: "string", minLength: 1, maxLength: 500 },
+          },
+          required: ["requirement", "assessment", "evidence", "reason"],
+          additionalProperties: false,
+        },
+      },
+    },
+    required: [...scoreCategories, "roleAlignment"],
+    additionalProperties: false,
+  };
+}
+
 export function normalizeEvidence(text: string): string {
   return text.replace(/\s+/g, " ").trim();
 }

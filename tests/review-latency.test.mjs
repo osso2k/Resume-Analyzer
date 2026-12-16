@@ -24,19 +24,30 @@ test("default review completes with one provider request", async () => {
       tips: [{ type: "good", tip: "Names the backend.", evidence: "Implemented a FastAPI backend", explanation: "The framework is explicit." }],
     }]));
     let calls = 0;
-    globalThis.fetch = async () => {
+    let sentBody;
+    globalThis.fetch = async (_url, options) => {
       calls++;
+      sentBody = JSON.parse(options.body);
       return Response.json({ choices: [{ message: { content: JSON.stringify(draft) } }] });
     };
+    let requestId = 0;
     const makeRequest = () => new Request("http://localhost/api/analyze", {
       method: "POST",
+      headers: { "x-forwarded-for": `review-test-${++requestId}` },
       body: JSON.stringify({ resumeText: "Implemented a FastAPI backend with a 10-player limit. Built live scoreboards for multiplayer rooms.", jobTitle: "Software Engineer" }),
     });
     const response = await action({ request: makeRequest() });
+    assert.equal(sentBody.response_format.type, "json_schema");
+    assert.equal(sentBody.response_format.json_schema.strict, true);
     assert.equal(calls, 1);
     assert.equal(response.status, 200);
     assert.equal((await response.json()).feedback.verification, "source");
     assert.match(response.headers.get("Server-Timing"), /analysis;dur=/);
+
+    globalThis.fetch = async () => Response.json({ choices: [{ message: { content: "{truncated" } }] });
+    const malformed = await action({ request: makeRequest() });
+    assert.equal(malformed.status, 502);
+    assert.match((await malformed.json()).error, /incomplete review/i);
 
     calls = 0;
     globalThis.fetch = async (_url, options) => {
