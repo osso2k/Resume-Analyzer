@@ -1,6 +1,6 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useRef, useState, type FormEvent } from "react";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import FileUploader from "~/components/FileUploader";
 import { extractResumeText } from "~/lib/pdf-text";
 import { generateUUID } from "~/lib/utils";
@@ -38,6 +38,7 @@ export default function ReviewForm() {
   const [stage, setStage] = useState<ReviewStage>("extract");
   const [failedStage, setFailedStage] = useState<ReviewStage | null>(null);
   const [error, setError] = useState("");
+  const [accessReason, setAccessReason] = useState("");
   const headingRef = useRef<HTMLHeadingElement>(null);
 
   function move(next: number) {
@@ -46,6 +47,7 @@ export default function ReviewForm() {
       return;
     }
     setError("");
+    setAccessReason("");
     setDirection(next >= prompts.length ? 1 : next > step ? 1 : -1);
     setStep(next);
     window.setTimeout(() => headingRef.current?.focus(), reduceMotion ? 0 : 300);
@@ -74,8 +76,9 @@ export default function ReviewForm() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ resumeText, jobTitle: answers.targetRole.trim(), companyName: answers.companyName?.trim() ?? "", jobDescription: answers.jobDescription?.trim() ?? "", profileAnswers: answers }),
       });
-      const result = await response.json() as { feedback?: Feedback; careerKit?: CareerKit; error?: string; stage?: string };
+      const result = await response.json() as { feedback?: Feedback; careerKit?: CareerKit; error?: string; stage?: string; code?: string };
       if (!response.ok || !result.feedback || !result.careerKit) {
+        if (result.stage === "access") setAccessReason(result.code ?? "access");
         failureStage = reviewStages.some((item) => item.id === result.stage) ? result.stage as ReviewStage : "analysis";
         throw new Error(`${reviewStages.find((item) => item.id === failureStage)?.label} failed. ${result.error || "Please try again."}`);
       }
@@ -135,6 +138,7 @@ export default function ReviewForm() {
               <FileUploader file={file} onFileSelect={setFile} disabled={busy} />
               {(busy || failedStage) && <ol className="review-checkpoints" aria-label="Review progress" aria-live="polite">{reviewStages.map((item, index) => { const currentIndex = reviewStages.findIndex((candidate) => candidate.id === stage); const failedIndex = failedStage ? reviewStages.findIndex((candidate) => candidate.id === failedStage) : -1; const state = failedIndex === index ? "failed" : index < currentIndex ? "complete" : index === currentIndex ? "current" : "pending"; return <li key={item.id} data-state={state} aria-current={state === "current" ? "step" : undefined}><span className="checkpoint-mark" aria-hidden="true">{state === "complete" ? "✓" : state === "failed" ? "!" : String(index + 1).padStart(2, "0")}</span><span>{item.label}</span></li>; })}</ol>}
               <p className="form-error" role="alert">{error}</p>
+              {accessReason && <p className="access-guidance">{accessReason === "guest_used" || accessReason === "ip_limit" ? <>Continue with <Link to="/auth">a free account</Link> to claim your account review.</> : accessReason === "daily_limit" ? "Your next review is available tomorrow." : accessReason === "payment_required" ? <>You’ve used your free review. Paid access will be available here soon.</> : "Please sign in again, then retry your review."}</p>}
               <div className="submit-row"><p className="privacy-copy"><span aria-hidden="true">✳</span> PDF · 10 MB max · Your résumé and work-related answers go to our AI provider for this review.</p><button className="button button-primary analyze-button" type="submit" disabled={busy || !file}>{busy ? <><span className="spinner" /> {reviewStages.find((item) => item.id === stage)?.label}…</> : <>Review my résumé <span aria-hidden="true">↗</span></>}</button></div>
               <p className="fine-print">Feedback is guidance, not a hiring prediction. Your answers stay in this browser session report.</p>
             </form>

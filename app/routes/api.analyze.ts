@@ -3,10 +3,12 @@ import { findDateRanges } from "~/lib/resume-dates";
 import { buildEvidenceExcerpts, buildFeedbackJsonSchema, hydrateEvidenceIds, parseCareerKit, parseFeedback, reviewRubric } from "~/lib/feedback-validation";
 import { applyVerification } from "~/lib/review-verification";
 import { emptyModelOutputError, getModelOutput } from "~/lib/model-response";
+import { claimReview, finishReview, isReviewAccessConfigured, type ReviewClaim } from "~/lib/review-access.server";
 
 const requestTimes = new Map<string, number[]>();
 const RATE_LIMIT = 5;
 const RATE_WINDOW_MS = 60_000;
+const MAX_REQUEST_BYTES = 350_000;
 
 function isRateLimited(request: Request): boolean {
   const forwardedFor = request.headers.get("x-forwarded-for");
@@ -27,8 +29,38 @@ function isRateLimited(request: Request): boolean {
   return false;
 }
 
-const json = (body: unknown, status = 200) =>
-  Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
+const json = (body: unknown, status = 200, headers?: HeadersInit) => {
+  const responseHeaders = new Headers(headers);
+  responseHeaders.set("Cache-Control", "no-store");
+  return Response.json(body, { status, headers: responseHeaders });
+};
+
+async function readJsonWithinLimit(request: Request, maxBytes: number) {
+  const declaredLength = Number(request.headers.get("content-length"));
+  if (Number.isFinite(declaredLength) && declaredLength > maxBytes) throw new RangeError("Request is too large.");
+  if (!request.body) throw new Error("Request body is empty.");
+
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > maxBytes) {
+      await reader.cancel();
+      throw new RangeError("Request is too large.");
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return JSON.parse(new TextDecoder().decode(bytes)) as unknown;
+}
 
 export async function action({ request }: ActionFunctionArgs) {
   if (request.method !== "POST") return json({ error: "Method not allowed." }, 405);
@@ -37,14 +69,24 @@ export async function action({ request }: ActionFunctionArgs) {
   if (!apiKey || !model) {
     return json({ error: "Analysis is not configured yet. Add OPENROUTER_API_KEY and OPENROUTER_MODEL to the server environment.", stage: "analysis" }, 503);
   }
-  if (isRateLimited(request)) return json({ error: "You’ve made several requests. Please wait a minute and try again.", stage: "analysis" }, 429);
+  const accessConfigured = isReviewAccessConfigured();
+  if (!accessConfigured && process.env.NODE_ENV === "production") {
+    return json({ error: "Review access is not configured yet. Please try again later.", stage: "access" }, 503);
+  }
+  if ((!accessConfigured || process.env.NODE_ENV !== "production") && isRateLimited(request)) {
+    return json({ error: "You’ve made several requests. Please wait a minute and try again.", stage: "analysis" }, 429);
+  }
+  if (!request.headers.get("content-type")?.toLowerCase().includes("application/json")) {
+    return json({ error: "Send review details as JSON.", stage: "analysis" }, 415);
+  }
 
   let payload: { resumeText?: unknown; jobTitle?: unknown; companyName?: unknown; jobDescription?: unknown; profileAnswers?: unknown };
   try {
-    const body: unknown = await request.json();
+    const body: unknown = await readJsonWithinLimit(request, MAX_REQUEST_BYTES);
     if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("Invalid request");
     payload = body;
-  } catch {
+  } catch (error) {
+    if (error instanceof RangeError) return json({ error: "The request is too large. Please use a shorter résumé or job description.", stage: "analysis" }, 413);
     return json({ error: "We couldn't read the request. Please try again." }, 400);
   }
   const resumeText = typeof payload.resumeText === "string" ? payload.resumeText.trim() : "";
@@ -71,6 +113,48 @@ export async function action({ request }: ActionFunctionArgs) {
   if (!cleanProfile.field || cleanProfile.field.length > 180 || cleanProfile.targetRole !== jobTitle) {
     return json({ error: "Please include your field and target role to tailor this review.", stage: "analysis" }, 400);
   }
+
+  let reservation: ReviewClaim | null = null;
+  if (isReviewAccessConfigured()) {
+    try {
+      reservation = await claimReview(request);
+    } catch {
+      return json({ error: "We couldn't check your review access. Please try again shortly.", stage: "access" }, 503);
+    }
+    if (!reservation.allowed || !reservation.reviewId) {
+      const messages: Record<string, string> = {
+        guest_used: "Your free guest review has been used. Create a free account to get one more review.",
+        ip_limit: "This network has reached today's guest review limit. Sign in to use your account review.",
+        daily_limit: "Your account has used today's review. Come back tomorrow.",
+        payment_required: "Your free account review has been used. Unlock access to continue.",
+        account_unavailable: "We couldn't find review access for your account. Please sign in again.",
+      };
+      return json({ error: messages[reservation.reason] ?? "Review access is unavailable.", stage: "access", code: reservation.reason }, reservation.reason === "ip_limit" ? 429 : 402, reservation.headers);
+    }
+  }
+
+  let reservationOpen = Boolean(reservation?.reviewId);
+  const settleReservation = async (success: boolean) => {
+    if (!reservationOpen || !reservation?.reviewId) return;
+    try {
+      await finishReview(reservation.reviewId, success);
+      reservationOpen = false;
+    } catch {
+      if (success) {
+        try {
+          await finishReview(reservation.reviewId, false);
+        } catch {
+          // Preserve the analysis response; an orphaned reservation can be reconciled later.
+        }
+      }
+      reservationOpen = false;
+    }
+  };
+  const withAccessHeaders = (headers?: HeadersInit) => {
+    const merged = new Headers(reservation?.headers);
+    if (headers) new Headers(headers).forEach((value, key) => merged.set(key, value));
+    return merged;
+  };
 
   const now = new Date();
   const currentDate = now.toISOString().slice(0, 10);
@@ -133,12 +217,13 @@ export async function action({ request }: ActionFunctionArgs) {
       signal: AbortSignal.any([request.signal, AbortSignal.timeout(50_000)]),
     });
     if (!response.ok) {
+      await settleReservation(false);
       const message = response.status === 429
         ? "The model is busy right now. Please wait a moment and try again."
         : response.status >= 500
           ? "The analysis service is temporarily unavailable. Please try again shortly."
           : "The analysis service could not process this request. Check the model configuration.";
-      return json({ error: message, stage: "analysis" }, response.status === 429 ? 429 : 502);
+      return json({ error: message, stage: "analysis" }, response.status === 429 ? 429 : 502, withAccessHeaders());
     }
     let output = getModelOutput(await response.json());
     if ((!output.text || output.finishReason === "length") && !output.refused) {
@@ -166,26 +251,40 @@ export async function action({ request }: ActionFunctionArgs) {
         signal: AbortSignal.any([request.signal, AbortSignal.timeout(20_000)]),
       });
       if (retry.ok) output = getModelOutput(await retry.json());
-      else if (retry.status === 429) return json({ error: "The AI model is busy. Please wait a moment and try again.", stage: "analysis" }, 429);
+      else if (retry.status === 429) {
+        await settleReservation(false);
+        return json({ error: "The AI model is busy. Please wait a moment and try again.", stage: "analysis" }, 429, withAccessHeaders());
+      }
     }
-    if (!output.text) return json({ error: emptyModelOutputError(output.finishReason, output.refused), stage: "analysis" }, 502);
+    if (!output.text) {
+      await settleReservation(false);
+      return json({ error: emptyModelOutputError(output.finishReason, output.refused), stage: "analysis" }, 502, withAccessHeaders());
+    }
     const content = output.text;
     phase = "format";
     let raw: unknown;
     try {
       raw = JSON.parse(content.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, ""));
     } catch {
-      return json({ error: "The AI provider returned an incomplete review. Please try again.", stage: "format" }, 502);
+      await settleReservation(false);
+      return json({ error: "The AI provider returned an incomplete review. Please try again.", stage: "format" }, 502, withAccessHeaders());
     }
     phase = "evidence";
     const feedback = parseFeedback(hydrateEvidenceIds(raw, evidenceExcerpts), resumeText, jobDescription);
-    if (!feedback) return json({ error: "The review failed its supporting evidence check. The model did not cite a valid résumé excerpt.", stage: "evidence" }, 502);
+    if (!feedback) {
+      await settleReservation(false);
+      return json({ error: "The review failed its supporting evidence check. The model did not cite a valid résumé excerpt.", stage: "evidence" }, 502, withAccessHeaders());
+    }
     phase = "career_kit";
     const careerKit = parseCareerKit((raw as Record<string, unknown>)?.careerKit);
-    if (!careerKit) return json({ error: "We couldn't prepare complete, grounded next steps. Please try again.", stage: "career_kit" }, 502);
+    if (!careerKit) {
+      await settleReservation(false);
+      return json({ error: "We couldn't prepare complete, grounded next steps. Please try again.", stage: "career_kit" }, 502, withAccessHeaders());
+    }
     if (!deepVerification) {
+      await settleReservation(true);
       return Response.json({ feedback: { ...feedback, verification: "source" }, careerKit }, {
-        headers: { "Cache-Control": "no-store", "Server-Timing": `analysis;dur=${Math.round(performance.now() - started)}` },
+        headers: withAccessHeaders({ "Cache-Control": "no-store", "Server-Timing": `analysis;dur=${Math.round(performance.now() - started)}` }),
       });
     }
     phase = "verification";
@@ -218,23 +317,32 @@ export async function action({ request }: ActionFunctionArgs) {
       signal: AbortSignal.any([request.signal, AbortSignal.timeout(20_000)]),
     });
     if (!verificationResponse.ok) {
-      return json({ error: "The review verification service is unavailable. Please try again shortly.", stage: "verification" }, verificationResponse.status === 429 ? 429 : 502);
+      await settleReservation(false);
+      return json({ error: "The review verification service is unavailable. Please try again shortly.", stage: "verification" }, verificationResponse.status === 429 ? 429 : 502, withAccessHeaders());
     }
     const verificationResult = await verificationResponse.json() as { choices?: { message?: { content?: string | null } }[] };
     const verdictText = verificationResult.choices?.[0]?.message?.content;
-    if (!verdictText) return json({ error: "The review could not be verified. Please try again.", stage: "verification" }, 502);
+    if (!verdictText) {
+      await settleReservation(false);
+      return json({ error: "The review could not be verified. Please try again.", stage: "verification" }, 502, withAccessHeaders());
+    }
     const verdict = JSON.parse(verdictText.replace(/^```json\s*/i, "").replace(/\s*```$/, ""));
     const verified = applyVerification(feedback, verdict);
-    if (!verified) return json({ error: "The review could not be verified against your resume. Please try again.", stage: "verification" }, 502);
+    if (!verified) {
+      await settleReservation(false);
+      return json({ error: "The review could not be verified against your resume. Please try again.", stage: "verification" }, 502, withAccessHeaders());
+    }
+    await settleReservation(true);
     return Response.json({ feedback: { ...verified, verification: "deep" }, careerKit }, {
-      headers: { "Cache-Control": "no-store", "Server-Timing": `review;dur=${Math.round(performance.now() - started)}` },
+      headers: withAccessHeaders({ "Cache-Control": "no-store", "Server-Timing": `review;dur=${Math.round(performance.now() - started)}` }),
     });
   } catch (error) {
+    await settleReservation(false);
     if (error instanceof Error && error.name === "TimeoutError") {
       return json({ error: phase === "verification"
         ? "The extra verification took too long. Try again or ask the administrator to use standard review mode."
-        : "The AI provider took too long to respond. Please try again shortly.", stage: phase }, 504);
+        : "The AI provider took too long to respond. Please try again shortly.", stage: phase }, 504, withAccessHeaders());
     }
-    return json({ error: "We couldn't complete the analysis. Please try again.", stage: phase }, 502);
+    return json({ error: "We couldn't complete the analysis. Please try again.", stage: phase }, 502, withAccessHeaders());
   }
 }
