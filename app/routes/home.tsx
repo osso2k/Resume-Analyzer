@@ -1,5 +1,6 @@
 import { Link } from "react-router";
 import { useState } from "react";
+import AccessSummary from "~/components/AccessSummary";
 
 export function meta() {
   return [
@@ -17,7 +18,8 @@ export default function Home() {
   };
   const preview = previews[lens];
   return <main className="site-shell welcome-page">
-    <header className="topbar page-wrap"><Link to="/" className="brand"><span className="brand-mark">r.</span><span>Resume Reviewer</span></Link><nav className="welcome-nav"><Link className="auth-nav-link" to="/auth">Sign in</Link><a href="#approach">Our approach</a><Link to="/review">How it works</Link><Link className="button button-dark" to="/review">Start your review <span>↗</span></Link></nav></header>
+    <header className="topbar page-wrap"><Link to="/" className="brand"><span className="brand-mark">r.</span><span>Resume Reviewer</span></Link><nav className="welcome-nav"><Link className="auth-nav-link" to="/auth">Sign in</Link><Link className="welcome-history-link" to="/history">History</Link><Link className="welcome-pricing-link" to="/pricing">Pricing</Link><a href="#approach">Our approach</a><Link to="/review">How it works</Link><Link className="button button-dark" to="/review">Start your review <span>↗</span></Link></nav></header>
+    <div className="page-wrap access-summary-wrap"><AccessSummary /></div>
     <section className="welcome-hero page-wrap">
       <div className="welcome-copy"><p className="eyebrow"><span className="eyebrow-rule"/> A THOUGHTFUL READ OF YOUR NEXT CHAPTER</p><h1>Your experience deserves to <em>be seen.</em></h1><p className="welcome-lede">A calmer, clearer way to make your resume speak to the role you want.</p><div className="welcome-actions"><Link className="button button-dark" to="/review">Begin a review <span>↗</span></Link><a className="welcome-secondary" href="#approach">Explore our approach <span>↓</span></a></div><p className="welcome-note"><span>01</span> Practical feedback, made for your next move.</p></div>
       <div className="welcome-art" aria-label="Illustrated resume case files"><div className="art-orbit art-orbit-a"/><div className="art-orbit art-orbit-b"/><article className="file-card file-card-back"><small>FILE 02 / ROLE FIT</small><div className="file-lines"><i/><i/><i/></div><b>Make impact visible</b><span className="sketch-star">✳</span></article><article className="file-card file-card-front"><small>CASE FILE / RESUME REVIEW</small><svg className="folio-cat" viewBox="0 0 130 92" role="img" aria-label="A little cat perched on a resume"><path d="M31 63c-8-9-10-24-5-37l18 10c13-8 31-8 43 0l18-11c5 14 3 29-5 38 4 7 4 15 0 22H37c-5-7-7-14-6-22Z"/><path d="M48 48h.5m32 0h.5M58 57q7 7 14 0m-34-2-15-3m15 9-14 2m70-8 15-3m-15 9 14 2M47 27 44 11l16 8m24 8 4-16-16 8"/><path d="M54 76c-5 9-2 13 5 13h29c10 0 13-10 7-16"/></svg><h2>Your story, in focus.</h2><p>Clarity · Evidence · Direction</p><div className="file-score"><span>ROLE ALIGNMENT</span><b>01</b></div></article><span className="art-coordinate">REVIEW / 01—26</span></div>
