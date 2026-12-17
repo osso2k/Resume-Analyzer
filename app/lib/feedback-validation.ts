@@ -1,33 +1,37 @@
 export const scoreCategories = ["ATS", "toneAndStyle", "content", "structure", "skills"] as const;
 type CategoryKey = typeof scoreCategories[number];
 
-export const reviewRubric: Record<CategoryKey, { weight: number; criteria: Record<string, string> }> = {
-  ATS: { weight: 20, criteria: {
+export const reviewRubric: Record<CategoryKey, { label: string; note: string; weight: number; criteria: Record<string, string> }> = {
+  ATS: { label: "ATS clarity", note: "Structure and language for applicant systems", weight: 20, criteria: {
     headings: "Recognizable section headings in the extracted text",
     terminology: "Relevant, clearly spelled out terminology",
     readability: "Text extraction and date labels are understandable",
   } },
-  toneAndStyle: { weight: 15, criteria: {
+  toneAndStyle: { label: "Tone & voice", note: "How your experience sounds", weight: 15, criteria: {
     verbs: "Specific action verbs and clear ownership",
     consistency: "Consistent tense and point of view",
     clarity: "Concise, readable language without vague claims",
   } },
-  content: { weight: 30, criteria: {
+  content: { label: "Evidence & impact", note: "The outcomes behind your work", weight: 30, criteria: {
     impact: "Concrete outcomes or evidence of impact",
     specificity: "Specific contributions and technical details",
     relevance: "Substantive experience relevant to the target role",
   } },
-  structure: { weight: 15, criteria: {
+  structure: { label: "Structure", note: "How easily your story scans", weight: 15, criteria: {
     organization: "Logical section order and grouping",
     chronology: "Clear dates and chronological context",
     scannability: "Readable bullets and manageable text length",
   } },
-  skills: { weight: 20, criteria: {
+  skills: { label: "Skills evidence", note: "How clearly your skills support the target role", weight: 20, criteria: {
     alignment: "Evidence for the target role's stated requirements",
     demonstration: "Skills demonstrated in projects or work",
     depth: "Relevant depth and specificity of demonstrated skills",
   } },
 };
+
+export function stripInternalEvidenceReferences(text: string): string {
+  return text.replace(/\s*\(?\s*evidence[\s_-]*id\s*[:#]?\s*\d+\s*\)?/gi, "").replace(/\s{2,}/g, " ").trim();
+}
 
 export function buildEvidenceExcerpts(resumeText: string, limit = 80): string[] {
   const candidates: string[] = [];
@@ -189,9 +193,14 @@ export function parseCareerKit(value: unknown): CareerKit | null {
       typeof action.title !== "string" || action.title.trim().length < 4 || action.title.length > 90 ||
       typeof action.why !== "string" || action.why.trim().length < 8 || action.why.length > 240 ||
       typeof action.firstStep !== "string" || action.firstStep.trim().length < 8 || action.firstStep.length > 200) return null;
-    actions.push({ category: action.category as StandOutAction["category"], title: action.title.trim(), why: action.why.trim(), firstStep: action.firstStep.trim() });
+    actions.push({
+      category: action.category as StandOutAction["category"],
+      title: stripInternalEvidenceReferences(action.title),
+      why: stripInternalEvidenceReferences(action.why),
+      firstStep: stripInternalEvidenceReferences(action.firstStep),
+    });
   }
-  return { actions, introductionDraft: result.introductionDraft.trim() };
+  return { actions, introductionDraft: stripInternalEvidenceReferences(result.introductionDraft) };
 }
 
 export function normalizeEvidence(text: string): string {

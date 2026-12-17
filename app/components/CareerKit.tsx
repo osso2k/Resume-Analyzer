@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { stripInternalEvidenceReferences } from "~/lib/feedback-validation";
 
 const labels: Record<StandOutAction["category"], string> = {
   resume: "Resume", online_presence: "Online presence", project: "Project", skills: "Skills", networking: "Networking", storytelling: "Storytelling", other: "Next step",
@@ -6,13 +7,13 @@ const labels: Record<StandOutAction["category"], string> = {
 
 export default function CareerKit({ report }: { report: ResumeReport }) {
   const careerKit = report.careerKit;
-  const [draft, setDraft] = useState(careerKit?.introductionDraft ?? "");
+  const [draft, setDraft] = useState(stripInternalEvidenceReferences(careerKit?.introductionDraft ?? ""));
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState("");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
-    setDraft(careerKit?.introductionDraft ?? "");
+    setDraft(stripInternalEvidenceReferences(careerKit?.introductionDraft ?? ""));
   }, [careerKit?.introductionDraft]);
 
   useEffect(() => {
@@ -50,7 +51,7 @@ export default function CareerKit({ report }: { report: ResumeReport }) {
   return <>
     <section className="career-kit-section" aria-labelledby="standout-heading">
       <div className="career-section-heading"><p className="eyebrow">YOUR NEXT CHAPTER</p><h2 id="standout-heading">Ways to <em>stand out.</em></h2><p>Ideas shaped around your direction. Start with the step that feels most useful right now.</p></div>
-      <div className="standout-actions">{careerKit.actions.map((action, index) => <article className="standout-action" key={`${action.category}-${action.title}`}><div className="standout-action-meta"><span>{String(index + 1).padStart(2, "0")}</span><span>{labels[action.category]}</span></div><h3>{action.title}</h3><p>{action.why}</p><div className="action-first-step"><span>TRY THIS FIRST</span><p>{action.firstStep}</p></div></article>)}</div>
+      <div className="standout-actions">{careerKit.actions.map((action, index) => <article className="standout-action" key={`${action.category}-${action.title}`}><div className="standout-action-meta"><span>{String(index + 1).padStart(2, "0")}</span><span>{labels[action.category]}</span></div><h3>{stripInternalEvidenceReferences(action.title)}</h3><p>{stripInternalEvidenceReferences(action.why)}</p><div className="action-first-step"><span>TRY THIS FIRST</span><p>{stripInternalEvidenceReferences(action.firstStep)}</p></div></article>)}</div>
     </section>
     <section className="introduction-section" aria-labelledby="introduction-heading">
       <div className="introduction-header"><div><p className="eyebrow">A 30-SECOND INTRODUCTION</p><h2 id="introduction-heading">A first draft, in <em>your voice.</em></h2><p>Use it as a starting point. Edit anything that doesn’t sound like you.</p></div><span className="intro-time">~ 30 SEC</span></div>
