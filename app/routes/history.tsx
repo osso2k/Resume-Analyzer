@@ -45,7 +45,7 @@ export default function HistoryPage() {
           <div>
             <p className="eyebrow">YOUR WORK, IN ONE PLACE</p>
             <h1 id="history-title">Review<br /><em>history.</em></h1>
-            <p className="history-intro-copy">Pick up where you left off. Your completed reviews are kept in this browser session.</p>
+            <p className="history-intro-copy">Pick up where you left off. Your completed reviews are kept in this browser tab.</p>
           </div>
           <div className="history-stamp" aria-hidden="true"><span>RR</span><small>SESSION<br />ARCHIVE</small></div>
         </div>
@@ -83,7 +83,7 @@ export default function HistoryPage() {
             })}
           </ol>
         )}
-        <p className="history-privacy">Only this browser session can see these reviews. Closing the session clears this history.</p>
+        <p className="history-privacy">This history stays in this tab and is not saved to your account.</p>
       </section>
 
       <footer className="site-footer page-wrap"><Link to="/" className="brand"><span className="brand-mark">r.</span><span>Resume Reviewer</span></Link><span>Keep your voice. Sharpen your story.</span><span>© {new Date().getFullYear()}</span></footer>
