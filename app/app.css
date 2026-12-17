@@ -1296,6 +1296,52 @@ button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,
   .intro-actions .button { width:100%; }
 }
 
+/* Account access */
+.auth-nav-link { padding:10px 2px; color:#293044; font-size:13px; font-weight:650; text-decoration:underline; text-decoration-color:#c8bead; text-underline-offset:5px; }
+.auth-page { min-height:100vh; display:flex; flex-direction:column; }
+.auth-page .topbar { width:min(100% - 48px, 1240px); margin-inline:auto; }
+.auth-layout { flex:1; display:grid; grid-template-columns:minmax(0,1fr) minmax(340px,480px); align-items:center; gap:clamp(42px,9vw,138px); width:min(100% - 48px, 1120px); margin:0 auto; padding-block:clamp(58px,10vh,110px); }
+.auth-intro .eyebrow { color:#2447b7; }
+.auth-intro h1 { max-width:10ch; margin:22px 0 16px; color:#20253a; font:400 clamp(46px,6vw,78px)/.98 "DM Serif Display", Georgia, serif; letter-spacing:-.045em; }
+.auth-intro>p:not(.eyebrow) { max-width:43ch; color:#626a77; font-size:17px; line-height:1.7; }
+.auth-promise { display:flex; align-items:center; gap:14px; margin-top:48px; padding-top:18px; border-top:1px solid #d4ccb9; }
+.auth-promise>span { display:grid; width:34px; height:34px; place-items:center; border:1px solid #b83e2b; color:#b83e2b; font:12px "IBM Plex Mono",monospace; }
+.auth-promise p { margin:0; color:#626a77; font:11px/1.7 "IBM Plex Mono",monospace; }
+.auth-panel { padding:clamp(25px,4vw,42px); border:2px solid #293044; border-radius:10px; background:#fff8e8; box-shadow:0 5px 0 #293044; }
+.auth-panel h2 { margin:8px 0 24px; color:#20253a; font:400 clamp(27px,3vw,36px)/1.05 "DM Serif Display", Georgia, serif; letter-spacing:-.03em; }
+.auth-description { color:#626a77; font-size:14px; line-height:1.65; }
+.auth-google,.auth-submit { width:100%; min-height:49px; font-size:13px; }
+.auth-google { justify-content:center; gap:12px; }
+.google-mark { width:18px; height:18px; }
+.auth-divider { display:flex; align-items:center; gap:12px; margin:22px 0; color:#747a87; font:9px "IBM Plex Mono",monospace; letter-spacing:.1em; text-transform:uppercase; }
+.auth-divider::before,.auth-divider::after { height:1px; flex:1; background:#d4ccb9; content:""; }
+.auth-panel .field { margin-bottom:15px; }
+.auth-panel .field>span { color:#303a48; font:600 11px "IBM Plex Mono",monospace; }
+.auth-panel .field input { height:47px; border-color:#c8bead; border-radius:3px; background:#fffdf7; font-size:14px; }
+.auth-panel .field input:focus { border-color:#2447b7; box-shadow:0 0 0 3px #2447b71a; }
+.auth-submit { margin-top:7px; }
+.auth-reset { margin-top:12px; color:#45536a; font-size:12px; text-decoration:underline; text-underline-offset:3px; }
+.auth-switch { margin:22px 0 0; color:#626a77; font-size:12px; }
+.auth-switch button { padding:0; border:0; color:#2447b7; background:none; font:inherit; font-weight:700; text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
+.auth-status { min-height:18px; margin:7px 0 0; color:#315a3a; font-size:12px; line-height:1.5; }
+.auth-legal { margin:16px 0 0; padding-top:13px; border-top:1px solid #d4ccb9; color:#747a87; font:9px/1.6 "IBM Plex Mono",monospace; }
+.auth-actions { display:flex; flex-wrap:wrap; gap:10px; margin-top:25px; }
+.auth-actions .button { font-size:12px; }
+.auth-panel :focus-visible,.auth-nav-link:focus-visible { outline:3px solid #2447b7; outline-offset:3px; }
+@media(max-width:760px) {
+  .auth-layout { grid-template-columns:1fr; gap:28px; width:min(100% - 36px, 520px); padding-block:36px 54px; }
+  .auth-intro h1 { max-width:13ch; margin:12px 0; font-size:clamp(42px,11vw,58px); }
+  .auth-intro>p:not(.eyebrow) { font-size:15px; }
+  .auth-promise { margin-top:21px; }
+  .auth-page .topbar { width:calc(100% - 36px); min-height:66px; }
+}
+@media(max-width:480px) {
+  .welcome-nav .auth-nav-link { display:none; }
+  .auth-panel { padding:23px 18px; }
+  .auth-actions { flex-direction:column; }
+  .auth-actions .button { width:100%; }
+}
+
 /* Report labels and score clarity */
 .report-nav .brand { font-size:19px; font-weight:700; letter-spacing:-.025em; }
 .report-nav .button { min-height:44px; padding-inline:16px; font:700 12px "DM Sans",sans-serif; letter-spacing:.01em; }
