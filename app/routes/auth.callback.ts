@@ -6,7 +6,15 @@ export async function loader({ request }: Route.LoaderArgs) {
   const url = new URL(request.url);
   const code = url.searchParams.get("code");
   const candidate = url.searchParams.get("next") ?? "/review";
-  const destination = candidate.startsWith("/") && !candidate.startsWith("//") ? candidate : "/review";
+  let destination = "/review";
+  try {
+    const target = new URL(candidate, url.origin);
+    if (candidate.startsWith("/") && target.origin === url.origin) {
+      destination = `${target.pathname}${target.search}${target.hash}`;
+    }
+  } catch {
+    // Invalid redirect targets fall back to the review page.
+  }
   if (!isSupabaseConfigured() || !code) return redirect("/auth?error=callback");
 
   const { supabase, appendAuthCookies } = createSupabaseServerClient(request);

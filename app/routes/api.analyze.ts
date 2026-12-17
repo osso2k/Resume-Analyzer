@@ -10,6 +10,9 @@ const RATE_LIMIT = 5;
 const RATE_WINDOW_MS = 60_000;
 const MAX_REQUEST_BYTES = 350_000;
 
+// Deep review can use an analysis call, one completion retry, and a verification call.
+export const config = { maxDuration: 120 };
+
 function isRateLimited(request: Request): boolean {
   const forwardedFor = request.headers.get("x-forwarded-for");
   const address = forwardedFor?.split(",")[0]?.trim() || "unknown";
@@ -64,6 +67,11 @@ async function readJsonWithinLimit(request: Request, maxBytes: number) {
 
 export async function action({ request }: ActionFunctionArgs) {
   if (request.method !== "POST") return json({ error: "Method not allowed." }, 405);
+  const origin = request.headers.get("origin");
+  const fetchSite = request.headers.get("sec-fetch-site");
+  if ((origin && origin !== new URL(request.url).origin) || fetchSite === "cross-site") {
+    return json({ error: "This request could not be verified." }, 403);
+  }
   const apiKey = process.env.OPENROUTER_API_KEY;
   const model = process.env.OPENROUTER_MODEL;
   if (!apiKey || !model) {
