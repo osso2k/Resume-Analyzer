@@ -56,6 +56,7 @@ Your goal is to build polished, production-quality interfaces.
 - Include loading, empty, error, and success states where relevant.
 - Ensure mobile, tablet, and desktop responsiveness.
 - Maintain semantic HTML and accessibility.
+- Keep the same product-wide visual identity across every route: shared colors, typography, controls, borders, and interaction states. Let page layouts differ when useful, but keep them visibly part of the same app.
 - Avoid placeholder content and unfinished sections.
 - Keep the existing project architecture and conventions.
 

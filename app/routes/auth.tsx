@@ -150,6 +150,17 @@ export default function AuthPage() {
           <h1 id="auth-heading">{currentEmail ? "Your next step, saved." : heading}</h1>
           <p>{currentEmail ? "You’re signed in. Continue with your review or sign out of this browser." : "Create an account or sign in to keep your access connected to you."}</p>
           <div className="auth-promise"><span>01</span><p>Your résumé stays in this browser session.<br />Your account handles sign-in securely.</p></div>
+          <div className="auth-visual" aria-hidden="true">
+            <span className="auth-visual-orbit auth-visual-orbit-a" />
+            <span className="auth-visual-orbit auth-visual-orbit-b" />
+            <article className="auth-visual-file">
+              <span>CASE FILE / YOUR NEXT MOVE</span>
+              <b>Keep your voice.<br /><em>Sharpen your story.</em></b>
+              <small>CLARITY · EVIDENCE · DIRECTION</small>
+              <i>✳</i>
+            </article>
+            <span className="auth-visual-caption">REVIEW / PERSONAL SESSION</span>
+          </div>
         </div>
         <div className="auth-panel">
           {currentEmail ? <>
