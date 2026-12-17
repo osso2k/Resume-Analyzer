@@ -140,6 +140,7 @@ export default function ReviewForm() {
               <p className="form-error" role="alert">{error}</p>
               {accessReason && <p className="access-guidance">{accessReason === "guest_used" || accessReason === "ip_limit" ? <>Continue with <Link to="/auth">a free account</Link> to claim your account review.</> : accessReason === "daily_limit" ? "Your next review is available tomorrow." : accessReason === "payment_required" ? <>You’ve used your free review. Paid access will be available here soon.</> : "Please sign in again, then retry your review."}</p>}
               <div className="submit-row"><p className="privacy-copy"><span aria-hidden="true">✳</span> PDF · 10 MB max · Your résumé and work-related answers go to our AI provider for this review.</p><button className="button button-primary analyze-button" type="submit" disabled={busy || !file}>{busy ? <><span className="spinner" /> {reviewStages.find((item) => item.id === stage)?.label}…</> : <>Review my résumé <span aria-hidden="true">↗</span></>}</button></div>
+              <div className="history-shortcut"><Link to="/history">View recent reviews <span aria-hidden="true">↗</span></Link></div>
               <p className="fine-print">Feedback is guidance, not a hiring prediction. Your answers stay in this browser session report.</p>
             </form>
           </motion.div>}

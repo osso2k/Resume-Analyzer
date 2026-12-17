@@ -36,7 +36,7 @@ export default function Overview() {
   const date = new Intl.DateTimeFormat(undefined, { dateStyle: "long" }).format(new Date(report.createdAt));
   return (
     <main className="site-shell report-page">
-      <header className="report-nav page-wrap"><Link to="/" className="brand" aria-label="Resume Reviewer home"><span className="brand-mark">r.</span><span>Resume Reviewer</span></Link><Link to="/review" className="button button-secondary">New review <span aria-hidden="true">＋</span></Link></header>
+      <header className="report-nav page-wrap"><Link to="/" className="brand" aria-label="Resume Reviewer home"><span className="brand-mark">r.</span><span>Resume Reviewer</span></Link><div className="report-nav-actions"><Link to="/history" className="report-history-link">History</Link><Link to="/review" className="button button-secondary">New review <span aria-hidden="true">＋</span></Link></div></header>
       <section className="report-hero page-wrap">
         <div className="report-breadcrumb"><Link to="/">Home</Link><span>/</span><span>Your review</span></div>
         <div className="report-heading"><div><p className="eyebrow">REVIEW · {date.toUpperCase()}</p><h1>Your story,<br /><em>sharper.</em></h1><p className="report-subtitle"><strong>{report.fileName}</strong> · {report.jobTitle}{report.companyName ? <> at {report.companyName}</> : ""}</p></div><div className="report-score-wrap"><div className="report-score"><strong>{report.feedback.overallScore}</strong><span>/ 100</span></div><p>Resume readiness</p><small>Guidance, not a hiring prediction</small></div></div>
